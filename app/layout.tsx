@@ -1,0 +1,75 @@
+import type { Metadata, Viewport } from "next"
+import { Manrope } from "next/font/google"
+import Script from "next/script"
+import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/sonner"
+import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
+import "./globals.css"
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  variable: "--font-manrope",
+})
+
+export const metadata: Metadata = {
+  title: "Barbearia Rodrigues | Estilo & Tradicao",
+  description:
+    "Sistema de agendamento online da Barbearia Rodrigues. Agende seu horario com praticidade e estilo.",
+  applicationName: "Barbearia Rodrigues",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Barbearia Rodrigues",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: "/favicon.svg",
+    apple: "/favicon.svg",
+  },
+}
+
+export const viewport: Viewport = {
+  themeColor: "#FFD500",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  return (
+    <html lang="pt-BR" className={`${manrope.variable} dark`} suppressHydrationWarning={true}>
+      <body className="font-sans antialiased bg-[#050505] text-white" suppressHydrationWarning={true}>
+        <div suppressHydrationWarning={true}>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem={false}
+            disableTransitionOnChange
+          >
+            <div suppressHydrationWarning={true}>
+              {children}
+            </div>
+            <Toaster richColors position="top-right" />
+            <PWAInstallPrompt />
+          </ThemeProvider>
+        </div>
+        <Script id="register-sw" strategy="afterInteractive">
+          {`
+            if ('serviceWorker' in navigator) {
+              window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js');
+              });
+            }
+          `}
+        </Script>
+      </body>
+    </html>
+  )
+}

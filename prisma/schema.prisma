@@ -1,0 +1,101 @@
+// Prisma Schema — Barbearia App 2025
+// Banco: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────────────────────────
+// SERVICES
+// ───────────────────────────────────────────────
+model Service {
+  id          String  @id @default(cuid())
+  name        String
+  description String  @default("")
+  price       Float
+  duration    Int     // em minutos
+  icon        String  @default("content_cut")
+  active      Boolean @default(true)
+
+  @@map("services")
+}
+
+// ───────────────────────────────────────────────
+// USERS
+// ───────────────────────────────────────────────
+model User {
+  id       String @id @default(cuid())
+  name     String
+  email    String @unique
+  whatsapp String @default("")
+  password String
+  role     String @default("client") // "client" | "admin"
+
+  appointments Appointment[]
+  vipPlans     VipPlan[]
+
+  @@map("users")
+}
+
+// ───────────────────────────────────────────────
+// APPOINTMENTS
+// ───────────────────────────────────────────────
+model Appointment {
+  id              String   @id @default(cuid())
+  clientName      String
+  clientEmail     String
+  clientWhatsapp  String
+  barber          String   @default("")
+  services        Json     // Service[]
+  date            String   // YYYY-MM-DD
+  time            String   // HH:mm
+  totalPrice      Float
+  paymentMethod   String   // "pix" | "credit" | "debit" | "cash"
+  status          String   @default("pending") // "pending" | "confirmed" | "cancelled" | "completed"
+  createdAt       String
+
+  userId  String?
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("appointments")
+}
+
+// ───────────────────────────────────────────────
+// VIP PLANS
+// ───────────────────────────────────────────────
+model VipPlan {
+  id               String  @id @default(cuid())
+  clientName       String
+  clientEmail      String
+  clientWhatsapp   String
+  month            String
+  year             Int
+  fixedTime        String
+  price            Float
+  status           String  @default("pending") // "pending" | "active" | "expired" | "cancelled"
+  createdAt        String
+  planType         String? // "simples" | "completo"
+  usedCuts         Int?
+  usedBarba        Int?
+  usedPigmentacao  Int?
+  selectedSaturdays Json?  // string[]
+
+  userId  String?
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("vip_plans")
+}
+
+// ───────────────────────────────────────────────
+// SETTINGS (chave-valor genérico em JSON)
+// ───────────────────────────────────────────────
+model Setting {
+  id   String @id  // ex: "business_settings", "blocked_dates"
+  data Json
+
+  @@map("settings")
+}
