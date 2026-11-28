@@ -30,7 +30,7 @@ import {
 import { toast } from "sonner"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
-import { getCurrentUser, getAppointments, updateAppointment, getBusinessSettings, getVipPlans } from "@/lib/store"
+import { getCurrentUser, syncCurrentUser, getAppointments, updateAppointment, getBusinessSettings, getVipPlans } from "@/lib/store"
 import type { Appointment, BusinessSettings, VipPlan } from "@/lib/types"
 
 const statusConfig = {
@@ -50,7 +50,7 @@ export default function MyAppointmentsPage() {
 
   useEffect(() => {
     const load = async () => {
-      const currentUser = getCurrentUser()
+      const currentUser = await syncCurrentUser()
       if (!currentUser) {
         router.push("/login")
         return

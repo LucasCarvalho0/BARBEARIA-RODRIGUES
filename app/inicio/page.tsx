@@ -20,7 +20,7 @@ import {
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
 import {
-  getCurrentUser,
+  syncCurrentUser,
   getServices,
   getAppointments,
   getVipPlans,
@@ -53,7 +53,7 @@ export default function ClientHomePage() {
 
   useEffect(() => {
     const load = async () => {
-      const currentUser = getCurrentUser()
+      const currentUser = await syncCurrentUser()
       if (!currentUser) {
         router.push("/login")
         return

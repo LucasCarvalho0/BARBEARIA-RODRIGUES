@@ -226,6 +226,33 @@ export function setCurrentUser(user: User | null): void {
   setToStorage(USER_KEY, user)
 }
 
+/**
+ * Sincroniza a sessão do Better Auth (cookie no servidor) para o localStorage.
+ * Essencial após login OAuth (Google), onde o redirect volta sem localStorage preenchido.
+ */
+export async function syncCurrentUser(): Promise<User | null> {
+  const local = getCurrentUser()
+  if (local) return local
+
+  try {
+    const res = await fetch("/api/auth/get-session", { credentials: "include" })
+    if (!res.ok) return null
+    const data = await res.json()
+    if (data?.user) {
+      const synced: User = {
+        id: data.user.id,
+        name: data.user.name || "Cliente",
+        email: data.user.email,
+        whatsapp: data.user.whatsapp || "",
+        role: data.user.role === "admin" ? "admin" : "client",
+      }
+      setCurrentUser(synced)
+      return synced
+    }
+  } catch {}
+  return null
+}
+
 export function getRememberedEmail(): string {
   if (typeof window === "undefined") return ""
   return localStorage.getItem("br_remembered_email") || ""

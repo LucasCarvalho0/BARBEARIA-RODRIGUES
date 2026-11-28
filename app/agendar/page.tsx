@@ -28,7 +28,7 @@ import { toast } from "sonner"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
 import {
-  getCurrentUser,
+  syncCurrentUser,
   getServices,
   getAvailableTimeSlots,
   saveAppointment,
@@ -102,7 +102,7 @@ function BookingContent() {
 
   useEffect(() => {
     const init = async () => {
-      const currentUser = getCurrentUser()
+      const currentUser = await syncCurrentUser()
       if (!currentUser) {
         router.push("/login")
         return

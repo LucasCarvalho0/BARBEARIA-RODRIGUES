@@ -19,6 +19,7 @@ import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
 import {
   getCurrentUser,
+  syncCurrentUser,
   saveVipPlan,
   getVipPlans,
   getVipOccupiedSlots,
@@ -57,7 +58,7 @@ function VipContent() {
 
   useEffect(() => {
     const load = async () => {
-      const currentUser = getCurrentUser()
+      const currentUser = await syncCurrentUser()
       if (!currentUser) {
         router.push("/login")
         return

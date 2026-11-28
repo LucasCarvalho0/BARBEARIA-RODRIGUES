@@ -3,23 +3,40 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { User as UserIcon, Mail, Phone, Crown, CalendarDays, LogOut, Scissors, MessageCircle } from "lucide-react"
+import { User as UserIcon, Mail, Phone, Crown, CalendarDays, LogOut, Scissors, MessageCircle, Lock, Eye, EyeOff, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
-import { getCurrentUser, setCurrentUser, getBusinessSettings, getVipPlans } from "@/lib/store"
+import { syncCurrentUser, setCurrentUser, getBusinessSettings, getVipPlans } from "@/lib/store"
+import { signOut, changePassword, useSession } from "@/lib/auth-client"
+import { toast } from "sonner"
 import type { User, BusinessSettings, VipPlan } from "@/lib/types"
 
 export default function ClientProfilePage() {
   const router = useRouter()
+  const { data: session } = useSession()
   const [user, setUser] = useState<User | null>(null)
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [activeVip, setActiveVip] = useState<VipPlan | null>(null)
   const [mounted, setMounted] = useState(false)
 
+  // Seção de alteração de senha
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmNewPassword, setConfirmNewPassword] = useState("")
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [pwLoading, setPwLoading] = useState(false)
+
+  // Verificar se conta tem provedor Google (sem senha local)
+  const isGoogleOnly = session?.user && !(session.user as any).hasPassword
+
   useEffect(() => {
     const load = async () => {
-      const current = getCurrentUser()
+      const current = await syncCurrentUser()
       if (!current) {
         router.push("/login")
         return
@@ -33,9 +50,61 @@ export default function ClientProfilePage() {
     load()
   }, [router])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setCurrentUser(null)
-    router.push("/")
+    try {
+      await signOut()
+    } catch {}
+    router.push("/login")
+  }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newPassword || !confirmNewPassword) {
+      toast.error("Preencha os campos de senha")
+      return
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast.error("As senhas não coincidem")
+      return
+    }
+    if (newPassword.length < 8) {
+      toast.error("A nova senha deve ter pelo menos 8 caracteres")
+      return
+    }
+
+    setPwLoading(true)
+    try {
+      const payload: any = {
+        newPassword,
+        revokeOtherSessions: true,
+      }
+      // Apenas exigir senha atual se não for conta Google-only
+      if (!isGoogleOnly) {
+        if (!currentPassword) {
+          toast.error("Informe a senha atual")
+          setPwLoading(false)
+          return
+        }
+        payload.currentPassword = currentPassword
+      }
+
+      const { error } = await changePassword(payload)
+
+      if (error) {
+        toast.error(error.message || "Erro ao alterar senha")
+        return
+      }
+
+      toast.success("Senha alterada com sucesso!")
+      setCurrentPassword("")
+      setNewPassword("")
+      setConfirmNewPassword("")
+    } catch {
+      toast.error("Erro ao alterar senha. Tente novamente.")
+    } finally {
+      setPwLoading(false)
+    }
   }
 
   if (!mounted || !user) {
@@ -55,6 +124,7 @@ export default function ClientProfilePage() {
       <ClientHeader />
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 flex flex-col gap-6 animate-fade-up">
+        {/* Avatar + Nome */}
         <div className="bg-[#111111] border border-[#242424] rounded-3xl p-6 flex items-center gap-4">
           <div className="w-16 h-16 rounded-2xl bg-[#FFD500] text-[#050505] font-black text-xl flex items-center justify-center shrink-0">
             {initials}
@@ -70,6 +140,7 @@ export default function ClientProfilePage() {
           </div>
         </div>
 
+        {/* Meus Dados */}
         <div className="bg-[#111111] border border-[#242424] rounded-3xl p-6 space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">Meus Dados</h3>
           <div className="flex items-center gap-3 text-sm">
@@ -86,11 +157,98 @@ export default function ClientProfilePage() {
           </div>
         </div>
 
+        {/* Segurança e Senha */}
+        <div className="bg-[#111111] border border-[#242424] rounded-3xl p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <ShieldCheck className="h-5 w-5 text-[#FFD500]" />
+            <h3 className="text-sm font-bold uppercase tracking-wider">Segurança e Senha</h3>
+          </div>
+
+          {isGoogleOnly && (
+            <div className="mb-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs">
+              Sua conta foi criada com Google. Você pode definir uma senha abaixo.
+            </div>
+          )}
+
+          <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
+            {!isGoogleOnly && (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">
+                  Senha Atual
+                </Label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A5A5A5]" />
+                  <Input
+                    type={showCurrent ? "text" : "password"}
+                    placeholder="Sua senha atual"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="pl-10 pr-10 h-11 rounded-xl bg-[#1B1B1B] border-[#242424] text-white focus:border-[#FFD500]"
+                  />
+                  <button type="button" onClick={() => setShowCurrent(!showCurrent)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A5A5A5] hover:text-white">
+                    {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">
+                Nova Senha
+              </Label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A5A5A5]" />
+                <Input
+                  type={showNew ? "text" : "password"}
+                  placeholder="Mínimo 8 caracteres"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="pl-10 pr-10 h-11 rounded-xl bg-[#1B1B1B] border-[#242424] text-white focus:border-[#FFD500]"
+                />
+                <button type="button" onClick={() => setShowNew(!showNew)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A5A5A5] hover:text-white">
+                  {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">
+                Confirmar Nova Senha
+              </Label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A5A5A5]" />
+                <Input
+                  type={showConfirm ? "text" : "password"}
+                  placeholder="Repita a nova senha"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  className="pl-10 pr-10 h-11 rounded-xl bg-[#1B1B1B] border-[#242424] text-white focus:border-[#FFD500]"
+                />
+                <button type="button" onClick={() => setShowConfirm(!showConfirm)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A5A5A5] hover:text-white">
+                  {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <Button type="submit" disabled={pwLoading}
+              className="w-full h-11 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold text-sm uppercase tracking-wider btn-yellow-glow">
+              {pwLoading ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-[#050505] border-t-transparent rounded-full animate-spin" />
+                  Alterando...
+                </span>
+              ) : "Alterar Senha"}
+            </Button>
+          </form>
+        </div>
+
+        {/* Ações Rápidas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Link
-            href="/meus-agendamentos"
-            className="bg-[#111111] border border-[#242424] hover:border-[#FFD500]/60 rounded-2xl p-4 flex items-center gap-3 transition-colors"
-          >
+          <Link href="/meus-agendamentos"
+            className="bg-[#111111] border border-[#242424] hover:border-[#FFD500]/60 rounded-2xl p-4 flex items-center gap-3 transition-colors">
             <div className="w-10 h-10 rounded-xl bg-[#1B1B1B] flex items-center justify-center text-[#FFD500]">
               <CalendarDays className="h-5 w-5" />
             </div>
@@ -100,10 +258,8 @@ export default function ClientProfilePage() {
             </div>
           </Link>
 
-          <Link
-            href="/vip"
-            className="bg-[#111111] border border-[#242424] hover:border-[#FFD500]/60 rounded-2xl p-4 flex items-center gap-3 transition-colors"
-          >
+          <Link href="/vip"
+            className="bg-[#111111] border border-[#242424] hover:border-[#FFD500]/60 rounded-2xl p-4 flex items-center gap-3 transition-colors">
             <div className="w-10 h-10 rounded-xl bg-[#1B1B1B] flex items-center justify-center text-[#FFD500]">
               <Crown className="h-5 w-5" />
             </div>
@@ -113,10 +269,8 @@ export default function ClientProfilePage() {
             </div>
           </Link>
 
-          <Link
-            href="/agendar"
-            className="bg-[#111111] border border-[#242424] hover:border-[#FFD500]/60 rounded-2xl p-4 flex items-center gap-3 transition-colors"
-          >
+          <Link href="/agendar"
+            className="bg-[#111111] border border-[#242424] hover:border-[#FFD500]/60 rounded-2xl p-4 flex items-center gap-3 transition-colors">
             <div className="w-10 h-10 rounded-xl bg-[#1B1B1B] flex items-center justify-center text-[#FFD500]">
               <Scissors className="h-5 w-5" />
             </div>
@@ -126,12 +280,8 @@ export default function ClientProfilePage() {
             </div>
           </Link>
 
-          <a
-            href={`https://wa.me/${barberPhone}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-[#111111] border border-[#242424] hover:border-green-500/60 rounded-2xl p-4 flex items-center gap-3 transition-colors"
-          >
+          <a href={`https://wa.me/${barberPhone}`} target="_blank" rel="noopener noreferrer"
+            className="bg-[#111111] border border-[#242424] hover:border-green-500/60 rounded-2xl p-4 flex items-center gap-3 transition-colors">
             <div className="w-10 h-10 rounded-xl bg-green-500/15 flex items-center justify-center text-green-400">
               <MessageCircle className="h-5 w-5" />
             </div>
@@ -142,11 +292,8 @@ export default function ClientProfilePage() {
           </a>
         </div>
 
-        <Button
-          onClick={handleLogout}
-          variant="outline"
-          className="w-full h-12 rounded-2xl border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 font-bold"
-        >
+        <Button onClick={handleLogout} variant="outline"
+          className="w-full h-12 rounded-2xl border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 font-bold">
           <LogOut className="h-4 w-4 mr-2" />
           Sair da Conta
         </Button>

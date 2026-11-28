@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server"
+import type { NextRequest } from "next/server"
+import { getSessionCookie } from "better-auth/cookies"
+
+// Rotas que exigem autenticação de cliente
+const CLIENT_PROTECTED = ["/inicio", "/agendar", "/meus-agendamentos", "/vip", "/perfil"]
+// Rotas que exigem autenticação de admin
+const ADMIN_PROTECTED = ["/admin"]
+// Rotas de autenticação — redirecionar se já logado
+const AUTH_ROUTES = ["/login", "/cadastro"]
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // Pega o cookie de sessão do better-auth
+  const sessionCookie = getSessionCookie(request)
+
+  const isClientProtected = CLIENT_PROTECTED.some((p) => pathname.startsWith(p))
+  const isAdminProtected = ADMIN_PROTECTED.some((p) => pathname.startsWith(p))
+  const isAuthRoute = AUTH_ROUTES.some((p) => pathname.startsWith(p))
+
+  // Se não tem sessão e tenta acessar rota protegida → login
+  if (!sessionCookie && (isClientProtected || isAdminProtected)) {
+    const loginUrl = new URL("/login", request.url)
+    loginUrl.searchParams.set("callbackUrl", pathname)
+    return NextResponse.redirect(loginUrl)
+  }
+
+  return NextResponse.next()
+}
+
+export const config = {
+  matcher: [
+    "/inicio/:path*",
+    "/agendar/:path*",
+    "/meus-agendamentos/:path*",
+    "/vip/:path*",
+    "/perfil/:path*",
+    "/admin/:path*",
+    "/login",
+    "/cadastro",
+  ],
+}

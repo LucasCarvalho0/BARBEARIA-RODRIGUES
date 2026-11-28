@@ -69,14 +69,16 @@ export function PWAInstallPrompt() {
     <div className="fixed bottom-4 left-4 right-4 z-50 animate-in fade-in slide-in-from-bottom-5 duration-500">
       <div className="bg-background/95 border border-primary/20 backdrop-blur-md shadow-2xl rounded-2xl p-4 md:p-5 max-w-lg mx-auto flex flex-col gap-3">
         <div className="flex items-start justify-between">
-          <div className="flex gap-3">
-            <div className="bg-primary/10 p-2 rounded-xl">
-              <Download className="w-6 h-6 text-primary" />
-            </div>
+          <div className="flex items-center gap-3">
+            <img
+              src="/icon-192.png"
+              alt="Barbearia Rodrigues"
+              className="w-12 h-12 rounded-xl border border-[#FFD500]/30 shrink-0 object-cover"
+            />
             <div>
               <h3 className="font-bold text-foreground text-sm md:text-base">Instalar App Rodrigues</h3>
               <p className="text-muted-foreground text-xs md:text-sm">
-                Acesse mais rápido e receba notificações exclusivas.
+                Acesse mais rápido e agende direto da tela inicial.
               </p>
             </div>
           </div>
