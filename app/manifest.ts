@@ -2,10 +2,12 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "Barbearia Rodrigues | Estilo & Tradição",
     short_name: "Barbearia Rodrigues",
     description: "Sistema de agendamento online da Barbearia Rodrigues. Agende seu horário com praticidade e estilo.",
     start_url: "/",
+    scope: "/",
     display: "standalone",
     background_color: "#050505",
     theme_color: "#FFD500",
