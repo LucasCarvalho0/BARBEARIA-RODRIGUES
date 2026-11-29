@@ -24,7 +24,7 @@ export function middleware(request: NextRequest) {
   // Se não tem sessão e tenta acessar rota protegida → login
   if (!isAuthenticated && (isClientProtected || isAdminProtected)) {
     const loginUrl = new URL("/login", request.url)
-    loginUrl.searchParams.set("callbackUrl", pathname)
+    loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`)
     return NextResponse.redirect(loginUrl)
   }
 

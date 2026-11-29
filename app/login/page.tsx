@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog"
 import { toast } from "sonner"
 import { signIn, useSession } from "@/lib/auth-client"
+import { getCallbackQuery, getPostAuthPath } from "@/lib/auth-redirect"
 import { setCurrentUser, getRememberedEmail, setRememberedEmail, getBusinessSettings } from "@/lib/store"
 import type { BusinessSettings } from "@/lib/types"
 
@@ -57,8 +58,12 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
+  const [callbackQuery, setCallbackQuery] = useState("")
 
   useEffect(() => {
+    const search = window.location.search
+    setCallbackQuery(getCallbackQuery(search))
+
     // Se já tem sessão Better Auth, sincronizar e redirecionar
     if (session?.user) {
       const role = (session.user as any).role === "admin" ? "admin" : "client"
@@ -71,7 +76,7 @@ export default function LoginPage() {
       })
       if (role === "admin") getRememberedEmail()
       else setRememberedEmail(session.user.email)
-      router.push(role === "admin" ? "/admin" : "/inicio")
+      router.push(getPostAuthPath(role, search))
       return
     }
     const remembered = getRememberedEmail()
@@ -114,7 +119,7 @@ export default function LoginPage() {
         if (role === "admin") getRememberedEmail()
         else setRememberedEmail(rememberMe ? email : "")
         toast.success(`Bem-vindo, ${data.user.name}!`)
-        router.push(role === "admin" ? "/admin" : "/inicio")
+        router.push(getPostAuthPath(role, window.location.search))
       }
     } catch {
       toast.error("Erro ao conectar ao servidor")
@@ -128,7 +133,7 @@ export default function LoginPage() {
     try {
       await signIn.social({
         provider: "google",
-        callbackURL: "/inicio",
+        callbackURL: getPostAuthPath("client", window.location.search),
       })
     } catch {
       toast.error("Erro ao entrar com Google")
@@ -303,7 +308,7 @@ export default function LoginPage() {
             <div className="mt-5 pt-5 border-t border-[#242424] text-center">
               <p className="text-sm text-[#A5A5A5]">
                 Ainda não tem conta?{" "}
-                <Link href="/cadastro" className="text-[#FFD500] font-bold hover:underline">
+                <Link href={`/cadastro${callbackQuery}`} className="text-[#FFD500] font-bold hover:underline">
                   Cadastre-se agora
                 </Link>
               </p>
