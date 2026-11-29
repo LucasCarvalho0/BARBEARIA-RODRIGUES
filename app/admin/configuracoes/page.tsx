@@ -2,8 +2,8 @@
 
 export const dynamic = "force-dynamic"
 
-import { useEffect, useState } from "react"
-import { Settings, Save, Store, Clock, Phone, MessageCircle, Instagram, MapPin, AlignLeft, Trash2, Zap, Plus, Calendar, Crown, Scissors, X } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Settings, Save, Store, Clock, Phone, MessageCircle, Instagram, MapPin, AlignLeft, Trash2, Zap, Plus, Calendar, Crown, Scissors, X, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_PLAN_TIERS } from "@/lib/store"
 import type { PlanTierConfig } from "@/lib/types"
@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
 import { getBusinessSettings, saveBusinessSettings } from "@/lib/store"
 import { generateId } from "@/lib/utils"
-import type { BusinessSettings, WorkingDay } from "@/lib/types"
+import type { BusinessSettings, SpecialDate, WorkingDay } from "@/lib/types"
 
 const daysOfWeek = [
     "Domingo",
@@ -29,6 +29,11 @@ const daysOfWeek = [
 export default function AdminConfiguracoesPage() {
     const [settings, setSettings] = useState<BusinessSettings | null>(null)
     const [isSaving, setIsSaving] = useState(false)
+    const [specialMonth, setSpecialMonth] = useState(() => {
+        const now = new Date()
+        return new Date(now.getFullYear(), now.getMonth(), 1)
+    })
+    const [selectedSpecialDate, setSelectedSpecialDate] = useState<string | null>(null)
 
     useEffect(() => {
         const load = async () => {
@@ -69,6 +74,50 @@ export default function AdminConfiguracoesPage() {
             },
         })
     }
+
+    const specialMonthCells = useMemo(() => {
+        const year = specialMonth.getFullYear()
+        const month = specialMonth.getMonth()
+        const offset = new Date(year, month, 1).getDay()
+        const days = new Date(year, month + 1, 0).getDate()
+        const cells: (Date | null)[] = Array.from({ length: offset }, () => null)
+        for (let day = 1; day <= days; day++) cells.push(new Date(year, month, day))
+        while (cells.length % 7 !== 0) cells.push(null)
+        return cells
+    }, [specialMonth])
+
+    const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+
+    const selectSpecialDate = (date: Date) => {
+        if (!settings) return
+        const key = dateKey(date)
+        const exists = settings.specialDates?.some((item) => item.date === key)
+        if (!exists) {
+            const weekday = settings.workingHours[date.getDay()]
+            const exception: SpecialDate = {
+                id: generateId(),
+                date: key,
+                name: "Horário especial",
+                isOpen: weekday?.isOpen ?? false,
+                start: weekday?.start ?? "09:00",
+                end: weekday?.end ?? "15:00",
+            }
+            setSettings({ ...settings, specialDates: [...(settings.specialDates || []), exception] })
+        }
+        setSelectedSpecialDate(key)
+    }
+
+    const updateSelectedSpecialDate = (updates: Partial<SpecialDate>) => {
+        if (!settings || !selectedSpecialDate) return
+        setSettings({
+            ...settings,
+            specialDates: (settings.specialDates || []).map((item) =>
+                item.date === selectedSpecialDate ? { ...item, ...updates } : item,
+            ),
+        })
+    }
+
+    const selectedException = settings?.specialDates?.find((item) => item.date === selectedSpecialDate)
 
     const updatePlanTier = (tier: "simples" | "completo", updates: Partial<PlanTierConfig>) => {
         if (!settings) return
@@ -412,6 +461,75 @@ export default function AdminConfiguracoesPage() {
                             >
                                 <Plus className="h-3 w-3 mr-1" /> Add Data
                             </Button>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div className="rounded-2xl border border-primary/10 bg-card p-4 sm:p-5 space-y-4">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div>
+                                        <h4 className="font-bold">Escolha um dia do mês</h4>
+                                        <p className="text-xs text-muted-foreground mt-1">A exceção vale só para a data escolhida.</p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Button type="button" variant="outline" size="icon" aria-label="Mês anterior" onClick={() => setSpecialMonth(new Date(specialMonth.getFullYear(), specialMonth.getMonth() - 1, 1))}>
+                                            <ChevronLeft className="h-4 w-4" />
+                                        </Button>
+                                        <Button type="button" variant="outline" size="icon" aria-label="Próximo mês" onClick={() => setSpecialMonth(new Date(specialMonth.getFullYear(), specialMonth.getMonth() + 1, 1))}>
+                                            <ChevronRight className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                </div>
+                                <p className="text-center font-bold capitalize">
+                                    {specialMonth.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                                </p>
+                                <div className="grid grid-cols-7 gap-1.5">
+                                    {["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => (
+                                        <div key={`${day}-${index}`} className="text-center text-[10px] font-bold text-muted-foreground py-1">{day}</div>
+                                    ))}
+                                    {specialMonthCells.map((date, index) => {
+                                        if (!date) return <div key={`empty-${index}`} />
+                                        const key = dateKey(date)
+                                        const exception = settings.specialDates?.find((item) => item.date === key)
+                                        const defaultOpen = Boolean(settings.workingHours[date.getDay()]?.isOpen)
+                                        const open = exception ? exception.isOpen : defaultOpen
+                                        const selected = selectedSpecialDate === key
+                                        return <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => selectSpecialDate(date)}
+                                            aria-label={`${date.toLocaleDateString("pt-BR")}, ${exception ? (open ? "exceção aberta" : "exceção fechada") : (open ? "aberto pelo horário semanal" : "fechado pelo horário semanal")}`}
+                                            className={`aspect-square rounded-xl border text-sm font-bold transition-colors ${selected ? "border-primary bg-primary text-primary-foreground" : exception ? (open ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300" : "border-red-500/40 bg-red-500/10 text-red-300") : "border-border bg-background hover:border-primary/50"}`}
+                                        >{date.getDate()}</button>
+                                    })}
+                                </div>
+                                <div className="flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-muted-foreground">
+                                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" /> Exceção aberta</span>
+                                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-400" /> Exceção fechada</span>
+                                    <span>Sem marca: segue o horário semanal</span>
+                                </div>
+                            </div>
+
+                            {selectedException ? <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5 space-y-4 self-start">
+                                <div>
+                                    <h4 className="font-bold">Exceção para {new Date(`${selectedException.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</h4>
+                                    <p className="text-xs text-muted-foreground mt-1">Os outros dias da semana continuam com o horário normal.</p>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 rounded-xl bg-background p-3">
+                                    <Label htmlFor="exception-open" className="font-bold">{selectedException.isOpen ? "Aberto neste dia" : "Fechado neste dia"}</Label>
+                                    <Switch id="exception-open" checked={selectedException.isOpen} onCheckedChange={(isOpen) => updateSelectedSpecialDate({ isOpen })} />
+                                </div>
+                                {selectedException.isOpen && <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1.5"><Label className="text-[10px] uppercase font-bold text-muted-foreground">Abre às</Label><Input type="time" value={selectedException.start} onChange={(event) => updateSelectedSpecialDate({ start: event.target.value })} /></div>
+                                    <div className="space-y-1.5"><Label className="text-[10px] uppercase font-bold text-muted-foreground">Fecha às</Label><Input type="time" value={selectedException.end} onChange={(event) => updateSelectedSpecialDate({ end: event.target.value })} /></div>
+                                </div>}
+                                <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2">
+                                    <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => {
+                                        setSettings({ ...settings, specialDates: settings.specialDates.filter((item) => item.date !== selectedSpecialDate) })
+                                        setSelectedSpecialDate(null)
+                                    }}>Remover exceção</Button>
+                                    <Button type="button" onClick={handleSave} disabled={isSaving}>{isSaving ? "Salvando..." : "Salvar horário"}</Button>
+                                </div>
+                            </div> : <div className="rounded-2xl border border-dashed border-primary/20 p-6 flex items-center justify-center text-center text-sm text-muted-foreground">Clique em um dia para abrir ou fechar somente aquela data e ajustar o horário.</div>}
                         </div>
 
                         <div className="space-y-4">
