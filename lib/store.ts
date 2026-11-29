@@ -230,12 +230,15 @@ export function setCurrentUser(user: User | null): void {
  * Essencial após login OAuth (Google), onde o redirect volta sem localStorage preenchido.
  */
 export async function syncCurrentUser(): Promise<User | null> {
-  const local = getCurrentUser()
-  if (local) return local
-
   try {
-    const res = await fetch("/api/auth/get-session", { credentials: "include" })
-    if (!res.ok) return null
+    const res = await fetch("/api/auth/get-session", {
+      credentials: "include",
+      cache: "no-store",
+    })
+    if (!res.ok) {
+      setCurrentUser(null)
+      return null
+    }
     const data = await res.json()
     if (data?.user) {
       const synced: User = {
@@ -249,6 +252,7 @@ export async function syncCurrentUser(): Promise<User | null> {
       return synced
     }
   } catch {}
+  setCurrentUser(null)
   return null
 }
 

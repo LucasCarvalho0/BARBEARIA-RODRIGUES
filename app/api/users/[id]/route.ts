@@ -12,11 +12,15 @@ export async function PATCH(
     if (!user) return unauthorizedResponse()
     const { id } = await params
     const isAdmin = user.role === "admin"
-    if (!isAdmin && (user.role !== "client" || user.id !== id)) return forbiddenResponse()
+    if (!isAdmin && user.role !== "client") return forbiddenResponse()
     const body = await request.json()
 
     const data: { whatsapp?: string; name?: string } = {}
     if (typeof body.whatsapp === "string") {
+      const digits = body.whatsapp.replace(/\D/g, "")
+      if (digits.length < 10 || digits.length > 13) {
+        return NextResponse.json({ error: "Informe um WhatsApp válido com DDD" }, { status: 400 })
+      }
       data.whatsapp = body.whatsapp.trim()
     }
     if (typeof body.name === "string" && body.name.trim()) {
@@ -24,7 +28,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.user.update({
-      where: { id },
+      where: { id: isAdmin ? id : user.id },
       data,
       select: {
         id: true,

@@ -76,8 +76,8 @@ export default function ClientProfilePage() {
       const updated = await updateUserProfile(user.id, { whatsapp: whatsappInput.trim() })
       setUser((prev) => (prev ? { ...prev, whatsapp: updated.whatsapp } : prev))
       toast.success("WhatsApp salvo com sucesso!")
-    } catch {
-      toast.error("Erro ao salvar WhatsApp. Tente novamente.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao salvar WhatsApp. Tente novamente.")
     } finally {
       setPhoneLoading(false)
     }

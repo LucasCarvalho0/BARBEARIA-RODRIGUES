@@ -12,6 +12,7 @@ import {
   Crown,
 } from "lucide-react"
 import { getCurrentUser, setCurrentUser, getBusinessSettings } from "@/lib/store"
+import { signOut } from "@/lib/auth-client"
 import type { User, BusinessSettings } from "@/lib/types"
 import {
   DropdownMenu,
@@ -32,8 +33,11 @@ export function ClientHeader() {
     getBusinessSettings().then(setSettings)
   }, [])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setCurrentUser(null)
+    try {
+      await signOut()
+    } catch {}
     router.push("/")
   }
 
