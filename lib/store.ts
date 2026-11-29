@@ -178,21 +178,6 @@ export async function getUsers(): Promise<User[]> {
   }
 }
 
-export async function registerUser(
-  user: Omit<User, "role"> & { password?: string; role?: string }
-): Promise<boolean> {
-  try {
-    await apiFetch("/api/users", {
-      method: "POST",
-      body: JSON.stringify(user),
-    })
-    return true
-  } catch (error: any) {
-    console.error("registerUser error:", error.message)
-    return false
-  }
-}
-
 export async function deleteUser(id: string): Promise<void> {
   await apiFetch(`/api/users/${id}`, { method: "DELETE" })
 }

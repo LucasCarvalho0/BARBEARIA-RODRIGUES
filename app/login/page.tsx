@@ -85,34 +85,18 @@ export default function LoginPage() {
     }
     setLoading(true)
     try {
-      // Admin hardcoded — usa rota server-side que seta cookie httpOnly
-      if (
-        email.trim().toLowerCase() === "barbeariarodrigues2026@gmail.com" &&
-        password.trim() === "Caique1718"
-      ) {
-        const adminRes = await fetch("/api/auth/admin-session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim().toLowerCase(), password: password.trim() }),
-        })
-        if (adminRes.ok) {
-          setCurrentUser({ id: "admin", name: "Caique Rodrigues", email: email.trim().toLowerCase(), whatsapp: "", role: "admin" })
-          if (rememberMe) setRememberedEmail(email)
-          toast.success("Bem-vindo, Caique!")
-          router.push("/admin")
-        } else {
-          toast.error("Erro ao autenticar admin")
-        }
-        return
-      }
-
       const { data, error } = await signIn.email({
         email: email.trim().toLowerCase(),
         password: password.trim(),
       })
 
       if (error) {
-        toast.error(error.message || "E-mail ou senha incorretos")
+        const message = error.message?.toLowerCase() || ""
+        if (message.includes("email not verified") || message.includes("email_not_verified")) {
+          toast.error("Este e-mail precisa ser confirmado. Confira sua caixa de entrada ou tente entrar novamente para reenviar o link.")
+        } else {
+          toast.error(error.message || "E-mail ou senha incorretos")
+        }
         return
       }
 

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { requireAdmin } from "@/lib/api-auth"
 
 // GET /api/settings/[key]
 export async function GET(
@@ -21,6 +22,8 @@ export async function PUT(
   { params }: { params: Promise<{ key: string }> }
 ) {
   try {
+    const { response } = await requireAdmin(request)
+    if (response) return response
     const { key } = await params
     const data = await request.json()
     const setting = await prisma.setting.upsert({

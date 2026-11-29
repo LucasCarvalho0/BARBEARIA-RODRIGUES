@@ -15,10 +15,7 @@ export function middleware(request: NextRequest) {
   // Cookie de sessão Better Auth (clientes normais)
   const sessionCookie = getSessionCookie(request)
 
-  // Cookie de sessão do admin hardcoded
-  const adminSessionCookie = request.cookies.get("br_admin_session")?.value
-
-  const isAuthenticated = !!sessionCookie || adminSessionCookie === "1"
+  const isAuthenticated = !!sessionCookie
 
   const isClientProtected = CLIENT_PROTECTED.some((p) => pathname.startsWith(p))
   const isAdminProtected = ADMIN_PROTECTED.some((p) => pathname.startsWith(p))

@@ -4,38 +4,36 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Menu, Scissors } from "lucide-react"
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
-import { getCurrentUser, setCurrentUser } from "@/lib/store"
+import { setCurrentUser } from "@/lib/store"
+import { useSession } from "@/lib/auth-client"
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const { data: session, isPending } = useSession()
   const [authorized, setAuthorized] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
     setMounted(true)
-    const user = getCurrentUser()
-    if (user && user.role === "admin") {
-      // Usuário admin já está no localStorage
+    if (isPending) return
+    const user = session?.user as { id: string; name: string; email: string; role?: string; whatsapp?: string } | undefined
+    if (user?.role === "admin") {
+      setCurrentUser({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        whatsapp: user.whatsapp || "",
+        role: "admin",
+      })
       setAuthorized(true)
       return
     }
-    // Verifica se tem cookie de admin hardcoded (sessão server-side)
-    fetch("/api/auth/admin-session-check")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.isAdmin) {
-          // Restaura no localStorage para compatibilidade
-          setCurrentUser({ id: "admin", name: "Caique Rodrigues", email: "barbeariarodrigues2026@gmail.com", whatsapp: "", role: "admin" })
-          setAuthorized(true)
-        } else {
-          router.push("/login")
-        }
-      })
-      .catch(() => router.push("/login"))
-  }, [router])
+    setCurrentUser(null)
+    router.push("/login")
+  }, [isPending, session, router])
 
-  if (!mounted || !authorized) {
+  if (!mounted || isPending || !authorized) {
     return (
       <div className="min-h-screen bg-[#050505] flex items-center justify-center" suppressHydrationWarning>
         <div className="w-8 h-8 border-4 border-[#FFD500] border-t-transparent rounded-full animate-spin" />

@@ -29,8 +29,45 @@ async function sendEmail(to: string, subject: string, html: string) {
 
   if (!res.ok) {
     const err = await res.text()
-    console.error("[email] Erro ao enviar:", err)
+    throw new Error(`Resend rejected the email (${res.status}): ${err}`)
   }
+}
+
+export async function sendVerificationEmail(email: string, name: string, verificationUrl: string) {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY nao configurada")
+  }
+
+  const safeName = name.replace(/[&<>\"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '\"': "&quot;",
+      "'": "&#39;",
+    }
+    return entities[character]
+  })
+  const safeUrl = verificationUrl.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")
+  const html = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+    <body style="margin:0;padding:32px;background:#050505;color:#fff;font-family:Arial,sans-serif;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#111;border:1px solid #242424;border-radius:16px;">
+        <tr><td style="padding:32px;">
+          <h1 style="margin:0 0 16px;color:#FFD500;font-size:22px;">Confirme seu e-mail</h1>
+          <p style="color:#ddd;line-height:1.6;">Ola, ${safeName || "cliente"}. Confirme seu endereco de e-mail para ativar sua conta e poder entrar com o Google.</p>
+          <p style="margin:28px 0;text-align:center;">
+            <a href="${safeUrl}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:#FFD500;color:#050505;font-weight:bold;text-decoration:none;">Confirmar e-mail</a>
+          </p>
+          <p style="color:#999;font-size:12px;line-height:1.6;">O link e valido por uma hora. Se voce nao criou esta conta, ignore esta mensagem.</p>
+        </td></tr>
+      </table>
+    </body>
+    </html>
+  `
+  await sendEmail(email, `Confirme seu e-mail - ${BARBER_NAME}`, html)
 }
 
 export async function sendResetPasswordEmail(email: string, name: string, resetUrl: string) {

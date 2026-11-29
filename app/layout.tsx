@@ -68,7 +68,12 @@ export default function RootLayout({
           {`
             if ('serviceWorker' in navigator) {
               window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js');
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(registration) {
+                  registration.update();
+                });
+                navigator.serviceWorker.addEventListener('controllerchange', function() {
+                  window.location.reload();
+                }, { once: true });
               });
             }
           `}

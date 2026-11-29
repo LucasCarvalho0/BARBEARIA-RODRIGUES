@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { requireAdmin } from "@/lib/api-auth"
 
 // GET /api/services
 export async function GET() {
@@ -14,7 +15,12 @@ export async function GET() {
 // POST /api/services  — upsert em lote
 export async function POST(request: Request) {
   try {
+    const { response } = await requireAdmin(request)
+    if (response) return response
     const services = await request.json()
+    if (!Array.isArray(services) || services.some((service) => !service?.id || typeof service.name !== "string" || typeof service.price !== "number" || typeof service.duration !== "number")) {
+      return NextResponse.json({ error: "Lista de serviços inválida" }, { status: 400 })
+    }
     const results = await Promise.all(
       services.map((s: any) =>
         prisma.service.upsert({

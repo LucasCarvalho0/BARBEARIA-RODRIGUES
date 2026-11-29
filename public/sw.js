@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbearia-rodrigues-v2';
+const CACHE_NAME = 'barbearia-rodrigues-v3';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
@@ -25,9 +25,21 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const requestUrl = new URL(request.url);
+
+  // Never cache API data, mutations, or third-party responses.
+  if (request.method !== 'GET' || requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith('/api/')) {
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((response) => {
-      return response || fetch(event.request);
+    caches.match(request).then((response) => {
+      if (response) return response;
+      return fetch(request).catch(() => {
+        if (request.mode === 'navigate') return caches.match('/');
+        throw new Error('Offline resource unavailable');
+      });
     })
   );
 });

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { signUp, signIn } from "@/lib/auth-client"
-import { setCurrentUser, setRememberedEmail } from "@/lib/store"
+import { setRememberedEmail } from "@/lib/store"
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -62,6 +62,7 @@ export default function RegisterPage() {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password: password.trim(),
+        callbackURL: "/inicio",
         // Campos extras
         whatsapp: whatsapp.trim(),
         role: "client",
@@ -78,15 +79,8 @@ export default function RegisterPage() {
 
       if (data?.user) {
         setRememberedEmail(email.trim().toLowerCase())
-        setCurrentUser({
-          id: data.user.id,
-          name: data.user.name,
-          email: data.user.email,
-          whatsapp: whatsapp.trim(),
-          role: "client",
-        })
-        toast.success("Conta criada com sucesso!")
-        router.push("/inicio")
+        toast.success("Confira sua caixa de entrada. Se já tiver conta, entre para receber um novo link de confirmação.")
+        router.push("/login")
       }
     } catch {
       toast.error("Erro ao criar conta. Tente novamente.")

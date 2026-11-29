@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { forbiddenResponse, getRequestUser, requireAdmin, unauthorizedResponse } from "@/lib/api-auth"
 
 // PATCH /api/appointments/[id]
 export async function PATCH(
@@ -7,11 +8,29 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getRequestUser(request)
+    if (!user) return unauthorizedResponse()
     const { id } = await params
     const body = await request.json()
+    const appointment = await prisma.appointment.findUnique({ where: { id } })
+    if (!appointment) return NextResponse.json({ error: "Agendamento não encontrado" }, { status: 404 })
+
+    if (user.role !== "admin") {
+      if (user.role !== "client" || appointment.userId !== user.id) return forbiddenResponse()
+      if (body.status !== "cancelled" || Object.keys(body).some((key) => key !== "status")) {
+        return forbiddenResponse()
+      }
+      const updated = await prisma.appointment.update({ where: { id }, data: { status: "cancelled" } })
+      return NextResponse.json(updated)
+    }
+
+    const data: { status?: string; time?: string } = {}
+    if (["pending", "confirmed", "cancelled", "completed"].includes(body.status)) data.status = body.status
+    if (typeof body.time === "string" && /^\d{2}:\d{2}$/.test(body.time)) data.time = body.time
+    if (!Object.keys(data).length) return NextResponse.json({ error: "Nenhuma alteração válida" }, { status: 400 })
     const updated = await prisma.appointment.update({
       where: { id },
-      data: body,
+      data,
     })
     return NextResponse.json(updated)
   } catch (error: any) {
@@ -25,6 +44,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { response } = await requireAdmin(_request)
+    if (response) return response
     const { id } = await params
     await prisma.appointment.delete({ where: { id } })
     return NextResponse.json({ ok: true })

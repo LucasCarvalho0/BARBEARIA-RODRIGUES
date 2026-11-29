@@ -26,10 +26,20 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
       // E-mail de recuperação de senha via Resend
       const { sendResetPasswordEmail } = await import("./email")
       await sendResetPasswordEmail(user.email, user.name, url)
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      const { sendVerificationEmail } = await import("./email")
+      await sendVerificationEmail(user.email, user.name, url)
     },
   },
   socialProviders: {
@@ -50,6 +60,7 @@ export const auth = betterAuth({
         type: "string",
         defaultValue: "client",
         required: false,
+        input: false,
       },
     },
   },

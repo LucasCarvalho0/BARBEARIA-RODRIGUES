@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react"
 import { setCurrentUser, getBusinessSettings } from "@/lib/store"
+import { signOut } from "@/lib/auth-client"
 import type { BusinessSettings } from "@/lib/types"
 
 const getNavItems = (vipPlanName: string) => [
@@ -45,9 +46,8 @@ export function AdminSidebar({
 
   const handleLogout = async () => {
     setCurrentUser(null)
-    // Limpa o cookie de sessão do admin hardcoded
     try {
-      await fetch("/api/auth/admin-session", { method: "DELETE" })
+      await signOut()
     } catch {}
     router.push("/")
   }
