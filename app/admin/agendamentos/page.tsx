@@ -609,10 +609,10 @@ export default function AdminAgendamentosPage() {
         open={!!detailsApt}
         onOpenChange={(open) => !open && setDetailsApt(null)}
       >
-        <DialogContent className="bg-[#111111] border-[#242424] text-white max-w-xl">
+        <DialogContent className="bg-[#111111] border-[#242424] text-white w-[calc(100vw-1rem)] max-w-2xl h-[calc(100dvh-1rem)] sm:h-auto max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] overflow-hidden flex flex-col p-4 sm:p-6">
           {detailsApt && (
             <>
-              <DialogHeader>
+              <DialogHeader className="shrink-0 pr-8">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-[#FFD500] text-[#050505] font-black text-base flex items-center justify-center shrink-0">
                     {(detailsApt.clientName || "??")
@@ -633,9 +633,9 @@ export default function AdminAgendamentosPage() {
                 </div>
               </DialogHeader>
 
-              <div className="space-y-4 my-2 text-sm">
+              <div className="min-h-0 flex-1 overflow-y-auto space-y-4 my-2 text-sm overscroll-contain">
                 {/* Status + ID */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#1B1B1B] border border-[#242424]">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#1B1B1B] border border-[#242424]">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-[#A5A5A5] block">
                       Status Atual
@@ -668,20 +668,20 @@ export default function AdminAgendamentosPage() {
                   <span className="text-xs uppercase font-extrabold text-[#FFD500] tracking-wider block">
                     Dados do Cliente
                   </span>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                     <span className="text-xs text-[#A5A5A5]">E-mail</span>
-                    <span className="text-xs font-semibold text-white break-all">
+                    <span className="text-xs font-semibold text-white break-all sm:text-right sm:min-w-0">
                       {detailsApt.clientEmail || "Não informado"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <span className="text-xs text-[#A5A5A5]">WhatsApp</span>
                     {detailsApt.clientWhatsapp ? (
                       <a
                         href={`https://wa.me/55${detailsApt.clientWhatsapp.replace(/\D/g, "")}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-bold text-green-400 hover:underline flex items-center gap-1"
+                        className="text-xs font-bold text-green-400 hover:underline flex items-center gap-1 break-all"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         {detailsApt.clientWhatsapp}
@@ -706,8 +706,8 @@ export default function AdminAgendamentosPage() {
                           key={idx}
                           className="flex items-center justify-between p-2 rounded-lg bg-[#111111] border border-[#242424] text-xs"
                         >
-                          <span className="font-bold text-white">{s.name}</span>
-                          <span className="text-[#FFD500] font-black">
+                          <span className="font-bold text-white min-w-0 break-words">{s.name}</span>
+                          <span className="text-[#FFD500] font-black whitespace-nowrap shrink-0">
                             R$ {(s.price || 0).toFixed(2).replace(".", ",")}
                           </span>
                         </div>
@@ -721,7 +721,7 @@ export default function AdminAgendamentosPage() {
                 </div>
 
                 {/* Data, Horário, Valor e Pagamento */}
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2.5">
                   <div className="p-3 rounded-xl bg-[#1B1B1B] border border-[#242424]">
                     <span className="text-[10px] uppercase font-bold text-[#A5A5A5] block">
                       Data do Atendimento
@@ -770,7 +770,7 @@ export default function AdminAgendamentosPage() {
               </div>
 
               {/* Botões de Ação dentro do Modal */}
-              <DialogFooter className="flex-col sm:flex-row gap-2 pt-2 border-t border-[#242424]">
+              <DialogFooter className="shrink-0 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-3 border-t border-[#242424]">
                 {detailsApt.status !== "cancelled" &&
                   detailsApt.status !== "completed" && (
                     <>
@@ -778,7 +778,7 @@ export default function AdminAgendamentosPage() {
                         onClick={() => {
                           confirmAppointment(detailsApt);
                         }}
-                        className="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold text-xs"
+                        className="w-full min-w-0 h-auto min-h-10 whitespace-normal bg-green-600 hover:bg-green-700 text-white font-bold text-xs"
                       >
                         <MessageCircle className="h-4 w-4 mr-1.5" /> Confirmar
                         via WhatsApp
@@ -792,7 +792,7 @@ export default function AdminAgendamentosPage() {
                             obs: "",
                           });
                         }}
-                        className="flex-1 bg-[#FFD500] hover:bg-[#FFD500]/90 text-[#050505] font-extrabold text-xs"
+                        className="w-full min-w-0 h-auto min-h-10 whitespace-normal bg-[#FFD500] hover:bg-[#FFD500]/90 text-[#050505] font-extrabold text-xs"
                       >
                         <Pencil className="h-4 w-4 mr-1.5" /> Editar Horário
                       </Button>
@@ -801,7 +801,7 @@ export default function AdminAgendamentosPage() {
                           setCancelDialog({ open: true, id: detailsApt.id });
                         }}
                         variant="destructive"
-                        className="flex-1 font-bold text-xs"
+                        className="w-full min-w-0 h-auto min-h-10 whitespace-normal font-bold text-xs"
                       >
                         <X className="h-4 w-4 mr-1.5" /> Cancelar
                       </Button>
@@ -810,7 +810,7 @@ export default function AdminAgendamentosPage() {
                 <Button
                   variant="outline"
                   onClick={() => setDetailsApt(null)}
-                  className="border-[#242424] bg-[#1B1B1B] text-white hover:bg-[#242424]"
+                  className="w-full min-w-0 border-[#242424] bg-[#1B1B1B] text-white hover:bg-[#242424]"
                 >
                   Fechar
                 </Button>
