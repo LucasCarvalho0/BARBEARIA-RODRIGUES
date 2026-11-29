@@ -13,6 +13,7 @@ import {
   LogOut,
   X,
   Gift,
+  CalendarDays,
 } from "lucide-react"
 import { setCurrentUser, getBusinessSettings } from "@/lib/store"
 import { signOut } from "@/lib/auth-client"
@@ -21,6 +22,7 @@ import type { BusinessSettings } from "@/lib/types"
 const getNavItems = (vipPlanName: string) => [
   { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/admin/agendamentos", icon: CalendarCheck, label: "Agendamentos" },
+  { href: "/admin/datas-especiais", icon: CalendarDays, label: "Datas especiais e feriados" },
   { href: "/admin/promocao-natal", icon: Gift, label: "Especial de Natal" },
   { href: "/admin/clientes", icon: Users, label: "Clientes" },
   { href: "/admin/servicos", icon: Scissors, label: "Serviços" },
