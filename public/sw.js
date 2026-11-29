@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbearia-rodrigues-v5';
+const CACHE_NAME = 'barbearia-rodrigues-v6';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
@@ -20,7 +20,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    ).then(() => self.clients.claim())
   );
 });
 
@@ -33,12 +33,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Always request the current page first so an old cached document cannot
+  // keep users on a previous deployment when this hostname is updated.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cachedHome = await caches.match('/');
+        if (cachedHome) return cachedHome;
+        return new Response('Sem conexao. Verifique sua internet e tente novamente.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((response) => {
       if (response) return response;
       return fetch(request).catch(() => {
-        if (request.mode === 'navigate') return caches.match('/');
-        throw new Error('Offline resource unavailable');
+        return new Response('', { status: 503, statusText: 'Offline' });
       });
     })
   );
