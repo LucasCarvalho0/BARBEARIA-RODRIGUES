@@ -43,8 +43,12 @@ export function AdminSidebar({
 
   const navItems = getNavItems(settings?.vipPlanName || "VIP")
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setCurrentUser(null)
+    // Limpa o cookie de sessão do admin hardcoded
+    try {
+      await fetch("/api/auth/admin-session", { method: "DELETE" })
+    } catch {}
     router.push("/")
   }
 

@@ -12,15 +12,20 @@ const AUTH_ROUTES = ["/login", "/cadastro"]
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Pega o cookie de sessão do better-auth
+  // Cookie de sessão Better Auth (clientes normais)
   const sessionCookie = getSessionCookie(request)
+
+  // Cookie de sessão do admin hardcoded
+  const adminSessionCookie = request.cookies.get("br_admin_session")?.value
+
+  const isAuthenticated = !!sessionCookie || adminSessionCookie === "1"
 
   const isClientProtected = CLIENT_PROTECTED.some((p) => pathname.startsWith(p))
   const isAdminProtected = ADMIN_PROTECTED.some((p) => pathname.startsWith(p))
   const isAuthRoute = AUTH_ROUTES.some((p) => pathname.startsWith(p))
 
   // Se não tem sessão e tenta acessar rota protegida → login
-  if (!sessionCookie && (isClientProtected || isAdminProtected)) {
+  if (!isAuthenticated && (isClientProtected || isAdminProtected)) {
     const loginUrl = new URL("/login", request.url)
     loginUrl.searchParams.set("callbackUrl", pathname)
     return NextResponse.redirect(loginUrl)

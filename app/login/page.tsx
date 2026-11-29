@@ -85,15 +85,24 @@ export default function LoginPage() {
     }
     setLoading(true)
     try {
-      // Admin hardcoded (compatibilidade legada)
+      // Admin hardcoded — usa rota server-side que seta cookie httpOnly
       if (
         email.trim().toLowerCase() === "barbeariarodrigues2026@gmail.com" &&
         password.trim() === "Caique1718"
       ) {
-        setCurrentUser({ id: "admin", name: "Caique Rodrigues", email: email.trim().toLowerCase(), whatsapp: "", role: "admin" })
-        if (rememberMe) setRememberedEmail(email)
-        toast.success("Bem-vindo, Caique!")
-        router.push("/admin")
+        const adminRes = await fetch("/api/auth/admin-session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim().toLowerCase(), password: password.trim() }),
+        })
+        if (adminRes.ok) {
+          setCurrentUser({ id: "admin", name: "Caique Rodrigues", email: email.trim().toLowerCase(), whatsapp: "", role: "admin" })
+          if (rememberMe) setRememberedEmail(email)
+          toast.success("Bem-vindo, Caique!")
+          router.push("/admin")
+        } else {
+          toast.error("Erro ao autenticar admin")
+        }
         return
       }
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Menu, Scissors } from "lucide-react"
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
-import { getCurrentUser } from "@/lib/store"
+import { getCurrentUser, setCurrentUser } from "@/lib/store"
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -15,11 +15,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     setMounted(true)
     const user = getCurrentUser()
-    if (!user || user.role !== "admin") {
-      router.push("/login")
+    if (user && user.role === "admin") {
+      // Usuário admin já está no localStorage
+      setAuthorized(true)
       return
     }
-    setAuthorized(true)
+    // Verifica se tem cookie de admin hardcoded (sessão server-side)
+    fetch("/api/auth/admin-session-check")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.isAdmin) {
+          // Restaura no localStorage para compatibilidade
+          setCurrentUser({ id: "admin", name: "Caique Rodrigues", email: "barbeariarodrigues2026@gmail.com", whatsapp: "", role: "admin" })
+          setAuthorized(true)
+        } else {
+          router.push("/login")
+        }
+      })
+      .catch(() => router.push("/login"))
   }, [router])
 
   if (!mounted || !authorized) {
