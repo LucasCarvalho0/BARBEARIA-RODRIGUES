@@ -22,19 +22,14 @@ export default function RecuperarSenhaPage() {
     }
     setLoading(true)
     try {
-      const { error } = await requestPasswordReset({
+      await requestPasswordReset({
         email: email.trim().toLowerCase(),
         redirectTo: "/redefinir-senha",
       })
-      if (error) {
-        toast.error("Não foi possível enviar o e-mail agora. Tente novamente mais tarde.")
-        return
-      }
-      // A resposta de sucesso permanece genérica para não revelar se a conta existe.
       setSent(true)
     } catch {
-      toast.error("Não foi possível enviar o e-mail agora. Tente novamente mais tarde.")
-    } finally {
+      // Mensagem genérica para não revelar se o e-mail está cadastrado.
+      setSent(true)    } finally {
       setLoading(false)
     }
   }

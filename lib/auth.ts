@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { dash } from "@better-auth/infra"
+import { after } from "next/server"
 import { prisma } from "./prisma"
 
 const baseURL = (
@@ -27,10 +28,17 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     requireEmailVerification: true,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      // E-mail de recuperação de senha via Resend
-      const { sendResetPasswordEmail } = await import("./email")
-      await sendResetPasswordEmail(user.email, user.name, url)
+      // Envia após responder para manter tempo de resposta semelhante para contas existentes e inexistentes.
+      after(async () => {
+        try {
+          const { sendResetPasswordEmail } = await import("./email")
+          await sendResetPasswordEmail(user.email, user.name, url)
+        } catch (error) {
+          console.error("[auth] Falha ao enviar e-mail de redefinição de senha", error)
+        }
+      })
     },
   },
   emailVerification: {
