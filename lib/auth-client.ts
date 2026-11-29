@@ -16,7 +16,7 @@ export const {
   signOut,
   signUp,
   useSession,
-  forgetPassword,
+  requestPasswordReset,
   resetPassword,
   changePassword,
   updateUser,

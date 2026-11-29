@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
-import { forgetPassword } from "@/lib/auth-client"
+import { requestPasswordReset } from "@/lib/auth-client"
 
 export default function RecuperarSenhaPage() {
   const [email, setEmail] = useState("")
@@ -22,7 +22,7 @@ export default function RecuperarSenhaPage() {
     }
     setLoading(true)
     try {
-      await forgetPassword({
+      await requestPasswordReset({
         email: email.trim().toLowerCase(),
         redirectTo: "/redefinir-senha",
       })
