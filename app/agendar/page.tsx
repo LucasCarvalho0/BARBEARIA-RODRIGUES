@@ -22,8 +22,17 @@ import {
   Copy,
   Check,
   MapPin,
+  Phone,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
 import { toast } from "sonner"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
@@ -34,6 +43,7 @@ import {
   saveAppointment,
   getBusinessSettings,
   getBlockedDates,
+  updateUserProfile,
 } from "@/lib/store"
 import { getServiceImage } from "@/lib/service-images"
 import { generateId } from "@/lib/utils"
@@ -94,6 +104,9 @@ function BookingContent() {
   const [user, setUser] = useState<User | null>(null)
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [copiedPix, setCopiedPix] = useState(false)
+  const [missingPhoneModalOpen, setMissingPhoneModalOpen] = useState(false)
+  const [modalPhoneInput, setModalPhoneInput] = useState("")
+  const [savingPhone, setSavingPhone] = useState(false)
 
   const [viewMonth, setViewMonth] = useState(() => {
     const n = new Date()
@@ -182,7 +195,26 @@ function BookingContent() {
     return true
   }
 
+  const formatWhatsApp = (value: string) => {
+    const digits = value.replace(/\D/g, "")
+    if (digits.length <= 2) return digits
+    if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
+  }
+
   const handleConfirm = async () => {
+    if (!user || !selectedDate) return
+
+    if (!user.whatsapp || user.whatsapp.trim().length < 10) {
+      setModalPhoneInput(user.whatsapp || "")
+      setMissingPhoneModalOpen(true)
+      return
+    }
+
+    await executeBooking(user.whatsapp)
+  }
+
+  const executeBooking = async (phone: string) => {
     if (!user || !selectedDate) return
     const y = selectedDate.getFullYear()
     const m = String(selectedDate.getMonth() + 1).padStart(2, "0")
@@ -192,7 +224,7 @@ function BookingContent() {
       id: generateId(),
       clientName: user.name,
       clientEmail: user.email,
-      clientWhatsapp: user.whatsapp,
+      clientWhatsapp: phone,
       barber: "Caique Rodrigues",
       services: selectedServices,
       date: `${y}-${m}-${d}`,
@@ -209,6 +241,28 @@ function BookingContent() {
       toast.success("Reserva realizada com sucesso!")
     } catch {
       toast.error("Erro ao realizar reserva. Tente novamente.")
+    }
+  }
+
+  const handleSavePhoneAndBook = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!user) return
+    const digits = modalPhoneInput.replace(/\D/g, "")
+    if (digits.length < 10) {
+      toast.error("Informe um número de WhatsApp válido com DDD")
+      return
+    }
+    setSavingPhone(true)
+    try {
+      const updated = await updateUserProfile(user.id, { whatsapp: modalPhoneInput.trim() })
+      setUser((prev) => (prev ? { ...prev, whatsapp: updated.whatsapp } : prev))
+      toast.success("WhatsApp salvo!")
+      setMissingPhoneModalOpen(false)
+      await executeBooking(updated.whatsapp)
+    } catch {
+      toast.error("Erro ao salvar WhatsApp. Tente novamente.")
+    } finally {
+      setSavingPhone(false)
     }
   }
 
@@ -697,6 +751,62 @@ function BookingContent() {
           </div>
         </div>
       </div>
+
+      {/* Modal para preenchimento obrigatório de WhatsApp se ainda não tiver */}
+      <Dialog open={missingPhoneModalOpen} onOpenChange={setMissingPhoneModalOpen}>
+        <DialogContent className="bg-[#111111] border-[#242424] text-white max-w-md">
+          <DialogHeader>
+            <div className="w-12 h-12 rounded-2xl bg-[#FFD500]/15 text-[#FFD500] flex items-center justify-center mb-2 mx-auto sm:mx-0">
+              <Phone className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-xl font-extrabold text-white">
+              Informe seu WhatsApp
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#A5A5A5] leading-relaxed">
+              Para confirmar sua reserva, a barbearia precisa do seu WhatsApp. Assim podemos enviar o lembrete e avisar sobre qualquer imprevisto.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSavePhoneAndBook} className="flex flex-col gap-4 mt-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="modal-phone" className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">
+                Número de WhatsApp
+              </label>
+              <div className="relative">
+                <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A5A5A5]" />
+                <Input
+                  id="modal-phone"
+                  type="tel"
+                  autoFocus
+                  placeholder="(24) 99999-9999"
+                  value={modalPhoneInput}
+                  onChange={(e) => setModalPhoneInput(formatWhatsApp(e.target.value))}
+                  maxLength={15}
+                  className="pl-10 h-12 rounded-xl bg-[#1B1B1B] border-[#242424] text-white focus:border-[#FFD500]"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 mt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMissingPhoneModalOpen(false)}
+                className="flex-1 h-11 rounded-xl border-[#242424] bg-[#1B1B1B] text-white hover:bg-[#242424]"
+              >
+                Voltar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingPhone}
+                className="flex-1 h-11 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold uppercase tracking-wider text-xs btn-yellow-glow"
+              >
+                {savingPhone ? "Salvando..." : "Salvar e Reservar"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ClientBottomNav />
     </div>

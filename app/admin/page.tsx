@@ -354,8 +354,27 @@ export default function AdminDashboard() {
               <div key={apt.id} className="p-4 flex flex-col gap-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-sm text-white truncate">{apt.clientName || "Cliente"}</p>
-                    <p className="text-xs text-[#A5A5A5]">{apt.clientWhatsapp}</p>
+                    <button
+                      type="button"
+                      onClick={() => router.push("/admin/agendamentos")}
+                      className="font-bold text-sm text-white hover:text-[#FFD500] truncate text-left block"
+                      title="Ver agendamentos"
+                    >
+                      {apt.clientName || "Cliente"}
+                    </button>
+                    {apt.clientWhatsapp ? (
+                      <a
+                        href={`https://wa.me/55${apt.clientWhatsapp.replace(/\D/g, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-[#A5A5A5] hover:text-green-400 font-mono flex items-center gap-1 mt-0.5 whitespace-nowrap"
+                      >
+                        <MessageCircle className="h-3 w-3 text-green-400 shrink-0" />
+                        {apt.clientWhatsapp}
+                      </a>
+                    ) : (
+                      <span className="text-xs text-amber-400">Sem WhatsApp</span>
+                    )}
                   </div>
                   <span
                     className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
@@ -426,9 +445,28 @@ export default function AdminDashboard() {
               <tbody className="divide-y divide-[#242424]">
                 {filteredAppointments.slice(0, 8).map((apt) => (
                   <tr key={apt.id} className="hover:bg-[#1B1B1B]/50 transition-colors">
-                    <td className="px-5 py-4">
-                      <p className="font-bold text-sm text-white">{apt.clientName || "Cliente"}</p>
-                      <p className="text-xs text-[#A5A5A5]">{apt.clientWhatsapp}</p>
+                    <td className="px-5 py-4 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => router.push("/admin/agendamentos")}
+                        className="font-bold text-sm text-white hover:text-[#FFD500] text-left block"
+                        title="Ver agendamentos"
+                      >
+                        {apt.clientName || "Cliente"}
+                      </button>
+                      {apt.clientWhatsapp ? (
+                        <a
+                          href={`https://wa.me/55${apt.clientWhatsapp.replace(/\D/g, "")}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-[#A5A5A5] hover:text-green-400 font-mono flex items-center gap-1 mt-0.5"
+                        >
+                          <MessageCircle className="h-3 w-3 text-green-400 shrink-0" />
+                          {apt.clientWhatsapp}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-amber-400">Sem WhatsApp</span>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <span className="px-2.5 py-1 bg-[#1B1B1B] text-[#FFD500] text-[11px] font-bold rounded-lg border border-[#242424]">

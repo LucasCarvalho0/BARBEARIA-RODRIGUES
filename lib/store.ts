@@ -197,6 +197,18 @@ export async function deleteUser(id: string): Promise<void> {
   await apiFetch(`/api/users/${id}`, { method: "DELETE" })
 }
 
+export async function updateUserProfile(id: string, updates: { whatsapp?: string; name?: string }): Promise<User> {
+  const updated = await apiFetch<User>(`/api/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(updates),
+  })
+  const current = getCurrentUser()
+  if (current && current.id === id) {
+    setCurrentUser({ ...current, ...updated })
+  }
+  return updated
+}
+
 export async function loginUser(email: string, password: string): Promise<User | null> {
   const res = await fetch("/api/auth/login", {
     method: "POST",

@@ -179,10 +179,16 @@ export default function AdminClientesPage() {
                       </p>
                     </div>
                   </div>
-                  <a href={`https://wa.me/55${client.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer"
-                    className="mt-3 flex items-center gap-1 text-xs text-muted-foreground hover:text-green-500 transition-colors">
-                    <Phone className="h-3 w-3" /> {client.whatsapp}
-                  </a>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-primary/10 pt-2">
+                    {client.whatsapp ? (
+                      <a href={`https://wa.me/55${client.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-xs font-mono font-bold text-muted-foreground hover:text-green-500 transition-colors whitespace-nowrap">
+                        <Phone className="h-3.5 w-3.5 text-green-500 shrink-0" /> {client.whatsapp}
+                      </a>
+                    ) : (
+                      <span className="text-xs text-amber-500 font-semibold">Sem WhatsApp</span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -220,12 +226,16 @@ export default function AdminClientesPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-5">
+                        <td className="px-6 py-5 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
                             <span className="text-sm flex items-center gap-1 text-muted-foreground"><Mail className="h-3 w-3" /> {client.email}</span>
-                            <a href={`https://wa.me/55${client.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="text-sm flex items-center gap-1 text-muted-foreground hover:text-green-500 transition-colors">
-                              <Phone className="h-3 w-3" /> {client.whatsapp}
-                            </a>
+                            {client.whatsapp ? (
+                              <a href={`https://wa.me/55${client.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="text-sm font-mono flex items-center gap-1 text-muted-foreground hover:text-green-500 transition-colors whitespace-nowrap">
+                                <Phone className="h-3 w-3 text-green-500 shrink-0" /> {client.whatsapp}
+                              </a>
+                            ) : (
+                              <span className="text-xs text-amber-500 font-semibold">Sem WhatsApp</span>
+                            )}
                           </div>
                         </td>
                         <td className="px-6 py-5"><div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-muted-foreground" /><span className="font-bold">{client.totalAppointments}</span></div></td>

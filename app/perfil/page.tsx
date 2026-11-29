@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
-import { syncCurrentUser, setCurrentUser, getBusinessSettings, getVipPlans } from "@/lib/store"
+import { syncCurrentUser, setCurrentUser, getBusinessSettings, getVipPlans, updateUserProfile } from "@/lib/store"
 import { signOut, changePassword, useSession } from "@/lib/auth-client"
 import { toast } from "sonner"
 import type { User, BusinessSettings, VipPlan } from "@/lib/types"
@@ -31,6 +31,10 @@ export default function ClientProfilePage() {
   const [showConfirm, setShowConfirm] = useState(false)
   const [pwLoading, setPwLoading] = useState(false)
 
+  // Seção de atualização do WhatsApp
+  const [whatsappInput, setWhatsappInput] = useState("")
+  const [phoneLoading, setPhoneLoading] = useState(false)
+
   // Verificar se conta tem provedor Google (sem senha local)
   const isGoogleOnly = session?.user && !(session.user as any).hasPassword
 
@@ -42,6 +46,7 @@ export default function ClientProfilePage() {
         return
       }
       setUser(current)
+      setWhatsappInput(current.whatsapp || "")
       const [biz, plans] = await Promise.all([getBusinessSettings(), getVipPlans()])
       setSettings(biz)
       setActiveVip(plans.find((p) => p.clientEmail === current.email && p.status === "active") || null)
@@ -49,6 +54,34 @@ export default function ClientProfilePage() {
     }
     load()
   }, [router])
+
+  const formatWhatsApp = (value: string) => {
+    const digits = value.replace(/\D/g, "")
+    if (digits.length <= 2) return digits
+    if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
+  }
+
+  const handleSaveWhatsApp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!user) return
+    const digits = whatsappInput.replace(/\D/g, "")
+    if (digits.length < 10) {
+      toast.error("Informe um número de WhatsApp válido com DDD (mínimo 10 dígitos)")
+      return
+    }
+
+    setPhoneLoading(true)
+    try {
+      const updated = await updateUserProfile(user.id, { whatsapp: whatsappInput.trim() })
+      setUser((prev) => (prev ? { ...prev, whatsapp: updated.whatsapp } : prev))
+      toast.success("WhatsApp salvo com sucesso!")
+    } catch {
+      toast.error("Erro ao salvar WhatsApp. Tente novamente.")
+    } finally {
+      setPhoneLoading(false)
+    }
+  }
 
   const handleLogout = async () => {
     setCurrentUser(null)
@@ -140,21 +173,62 @@ export default function ClientProfilePage() {
           </div>
         </div>
 
-        {/* Meus Dados */}
-        <div className="bg-[#111111] border border-[#242424] rounded-3xl p-6 space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">Meus Dados</h3>
-          <div className="flex items-center gap-3 text-sm">
-            <UserIcon className="h-4 w-4 text-[#FFD500]" />
-            <span>{user.name}</span>
+        {/* Meus Dados & WhatsApp */}
+        <div className="bg-[#111111] border border-[#242424] rounded-3xl p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#A5A5A5]">Meus Dados</h3>
+            {!user.whatsapp && (
+              <span className="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                WhatsApp Obrigatório
+              </span>
+            )}
           </div>
+
           <div className="flex items-center gap-3 text-sm">
-            <Mail className="h-4 w-4 text-[#FFD500]" />
+            <UserIcon className="h-4 w-4 text-[#FFD500] shrink-0" />
+            <span className="truncate">{user.name}</span>
+          </div>
+
+          <div className="flex items-center gap-3 text-sm">
+            <Mail className="h-4 w-4 text-[#FFD500] shrink-0" />
             <span className="truncate">{user.email}</span>
           </div>
-          <div className="flex items-center gap-3 text-sm">
-            <Phone className="h-4 w-4 text-[#FFD500]" />
-            <span>{user.whatsapp || "Não informado"}</span>
-          </div>
+
+          <form onSubmit={handleSaveWhatsApp} className="pt-3 border-t border-[#242424] flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="whatsapp-input" className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Phone className="h-3.5 w-3.5 text-[#FFD500]" />
+                  WhatsApp
+                </Label>
+                <span className="text-[11px] text-[#A5A5A5]">Para confirmação de agendamentos</span>
+              </div>
+              <div className="relative">
+                <Input
+                  id="whatsapp-input"
+                  type="tel"
+                  placeholder="(24) 99999-9999"
+                  value={whatsappInput}
+                  onChange={(e) => setWhatsappInput(formatWhatsApp(e.target.value))}
+                  maxLength={15}
+                  className="h-11 rounded-xl bg-[#1B1B1B] border-[#242424] text-white focus:border-[#FFD500]"
+                />
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={phoneLoading}
+              className="w-full h-11 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold text-sm uppercase tracking-wider btn-yellow-glow"
+            >
+              {phoneLoading ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-[#050505] border-t-transparent rounded-full animate-spin" />
+                  Salvando...
+                </span>
+              ) : user.whatsapp ? "Atualizar WhatsApp" : "Salvar WhatsApp"}
+            </Button>
+          </form>
         </div>
 
         {/* Segurança e Senha */}

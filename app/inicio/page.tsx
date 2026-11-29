@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   Star,
   User as UserIcon,
+  Phone,
+  AlertCircle,
 } from "lucide-react"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
@@ -165,6 +167,31 @@ export default function ClientHomePage() {
             )}
           </Link>
         </section>
+
+        {/* Alerta de WhatsApp pendente */}
+        {!user.whatsapp && (
+          <section className="bg-gradient-to-r from-amber-500/15 via-[#FFD500]/10 to-transparent border border-[#FFD500]/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-up">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#FFD500] text-[#050505] flex items-center justify-center shrink-0 font-bold">
+                <Phone className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-white flex items-center gap-1.5">
+                  Complete seu cadastro: informe seu WhatsApp
+                </p>
+                <p className="text-xs text-[#A5A5A5] mt-0.5">
+                  O barbeiro precisa do seu número para confirmar reservas e avisar sobre seus agendamentos.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/perfil"
+              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 hover:bg-[#FFD500]/90 transition-colors"
+            >
+              Completar Perfil <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </section>
+        )}
 
         {/* Search Input */}
         <section className="relative">
