@@ -15,6 +15,8 @@ import type {
 
 // ─── Chaves localStorage ───────────────────────────────────────────────────
 const USER_KEY = "br_user"
+const REMEMBERED_EMAIL_KEY = "br_remembered_client_email_v2"
+const LEGACY_REMEMBERED_EMAIL_KEY = "br_remembered_email"
 
 // ─── Default values ────────────────────────────────────────────────────────
 export const defaultSettings: BusinessSettings = {
@@ -252,12 +254,17 @@ export async function syncCurrentUser(): Promise<User | null> {
 
 export function getRememberedEmail(): string {
   if (typeof window === "undefined") return ""
-  return localStorage.getItem("br_remembered_email") || ""
+  // Remove the shared legacy value, which could contain the administrator's email.
+  localStorage.removeItem(LEGACY_REMEMBERED_EMAIL_KEY)
+  return localStorage.getItem(REMEMBERED_EMAIL_KEY) || ""
 }
 
 export function setRememberedEmail(email: string): void {
   if (typeof window === "undefined") return
-  localStorage.setItem("br_remembered_email", email)
+  localStorage.removeItem(LEGACY_REMEMBERED_EMAIL_KEY)
+  const normalizedEmail = email.trim().toLowerCase()
+  if (normalizedEmail) localStorage.setItem(REMEMBERED_EMAIL_KEY, normalizedEmail)
+  else localStorage.removeItem(REMEMBERED_EMAIL_KEY)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

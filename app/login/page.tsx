@@ -69,6 +69,8 @@ export default function LoginPage() {
         whatsapp: (session.user as any).whatsapp ?? "",
         role,
       })
+      if (role === "admin") getRememberedEmail()
+      else setRememberedEmail(session.user.email)
       router.push(role === "admin" ? "/admin" : "/inicio")
       return
     }
@@ -109,7 +111,8 @@ export default function LoginPage() {
           whatsapp: (data.user as any).whatsapp ?? "",
           role,
         })
-        if (rememberMe) setRememberedEmail(email)
+        if (role === "admin") getRememberedEmail()
+        else setRememberedEmail(rememberMe ? email : "")
         toast.success(`Bem-vindo, ${data.user.name}!`)
         router.push(role === "admin" ? "/admin" : "/inicio")
       }
