@@ -48,20 +48,21 @@ export async function GET(request: Request) {
     ).length
     const earnedRewards = Math.floor(completedCuts / CHRISTMAS_CUT_GOAL)
     const today = getSaoPauloDate()
+    const active = today >= CHRISTMAS_CAMPAIGN_START && today <= CHRISTMAS_CAMPAIGN_END
 
     return NextResponse.json(
       {
         campaign: CHRISTMAS_CAMPAIGN_KEY,
         startDate: CHRISTMAS_CAMPAIGN_START,
         endDate: CHRISTMAS_CAMPAIGN_END,
-        active: today >= CHRISTMAS_CAMPAIGN_START && today <= CHRISTMAS_CAMPAIGN_END,
+        active,
         startsLater: today < CHRISTMAS_CAMPAIGN_START,
         completedCuts,
         cutGoal: CHRISTMAS_CUT_GOAL,
         cutProgress: completedCuts % CHRISTMAS_CUT_GOAL,
         earnedRewards,
         usedRewards: promoAppointments.length,
-        availableRewards: Math.max(0, earnedRewards - promoAppointments.length),
+        availableRewards: active ? Math.max(0, earnedRewards - promoAppointments.length) : 0,
         rewards: promoAppointments,
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } },

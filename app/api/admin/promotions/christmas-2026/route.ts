@@ -87,23 +87,25 @@ export async function GET(request: Request) {
       clients.set(key, client)
     }
 
+    const today = getSaoPauloDate()
+    const active = today >= CHRISTMAS_CAMPAIGN_START && today <= CHRISTMAS_CAMPAIGN_END
     const eligibleClients = Array.from(clients.values())
-      .filter((client) => Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL) > 0 || client.rewards.length > 0)
+      // Exibe o participante desde o primeiro corte concluído, antes de liberar o prêmio.
+      .filter((client) => client.completedCuts > 0 || client.rewards.length > 0)
       .map((client) => ({
         ...client,
         earnedRewards: Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL),
         usedRewards: client.rewards.length,
-        availableRewards: Math.max(0, Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL) - client.rewards.length),
+        availableRewards: active ? Math.max(0, Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL) - client.rewards.length) : 0,
       }))
       .sort((a, b) => b.availableRewards - a.availableRewards || b.completedCuts - a.completedCuts)
 
-    const today = getSaoPauloDate()
     return NextResponse.json(
       {
         campaign: CHRISTMAS_CAMPAIGN_KEY,
         startDate: CHRISTMAS_CAMPAIGN_START,
         endDate: CHRISTMAS_CAMPAIGN_END,
-        active: today >= CHRISTMAS_CAMPAIGN_START && today <= CHRISTMAS_CAMPAIGN_END,
+        active,
         startsLater: today < CHRISTMAS_CAMPAIGN_START,
         cutGoal: CHRISTMAS_CUT_GOAL,
         eligibleClients,

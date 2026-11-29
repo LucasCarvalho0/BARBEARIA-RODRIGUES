@@ -56,6 +56,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Promoção inválida" }, { status: 400 })
     }
     if (isChristmasReward) {
+      const todayInSaoPaulo = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+      }).format(new Date())
+      if (todayInSaoPaulo < CHRISTMAS_CAMPAIGN_START || todayInSaoPaulo > CHRISTMAS_CAMPAIGN_END) {
+        return NextResponse.json({ error: "O Especial de Natal está encerrado" }, { status: 400 })
+      }
       if (body.date < CHRISTMAS_CAMPAIGN_START || body.date > CHRISTMAS_CAMPAIGN_END) {
         return NextResponse.json({ error: "O corte grátis deve ser agendado em dezembro de 2026" }, { status: 400 })
       }
