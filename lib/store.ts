@@ -451,18 +451,24 @@ export function getSlotsForWorkingDay(day: WorkingDay): string[] {
   return slots
 }
 
-export async function getAvailableTimeSlots(date: string): Promise<string[]> {
-  const [appointments, vipPlans, settings] = await Promise.all([
-    getAppointments(),
-    getVipPlans(),
+export interface TimeSlotAvailability {
+  allSlots: string[]
+  availableSlots: string[]
+  bookedSlots: string[]
+}
+
+export async function getTimeSlotAvailability(date: string): Promise<TimeSlotAvailability> {
+  const [availability, settings] = await Promise.all([
+    apiFetch<{ bookedSlots: string[] }>(
+      `/api/appointments/availability?date=${encodeURIComponent(date)}`,
+      { cache: "no-store" },
+    ),
     getBusinessSettings(),
   ])
 
-  const d = new Date(date + "T12:00:00")
+  const d = new Date(`${date}T12:00:00`)
   const dayOfWeek = d.getDay()
-  const dateStr = d.toISOString().split("T")[0]
-
-  const specialDate = settings.specialDates?.find((sd) => sd.date === dateStr)
+  const specialDate = settings.specialDates?.find((sd) => sd.date === date)
   let hours: WorkingDay | null = null
 
   if (specialDate) {
@@ -474,42 +480,26 @@ export async function getAvailableTimeSlots(date: string): Promise<string[]> {
         slotDuration: settings.workingHours[dayOfWeek]?.slotDuration || 60,
       }
     } else {
-      return []
+      return { allSlots: [], availableSlots: [], bookedSlots: [] }
     }
   } else {
     const standardHours = settings.workingHours[dayOfWeek]
     if (standardHours?.isOpen) hours = standardHours
-    else return []
+    else return { allSlots: [], availableSlots: [], bookedSlots: [] }
   }
 
-  if (!hours) return []
+  if (!hours) return { allSlots: [], availableSlots: [], bookedSlots: [] }
 
-  const slots = getSlotsForWorkingDay(hours)
-  const bookedSlots = appointments
-    .filter((a) => a.date === date && a.status !== "cancelled")
-    .map((a) => a.time)
+  const allSlots = getSlotsForWorkingDay(hours)
+  const occupied = new Set(availability.bookedSlots)
 
-  const isSaturday = d.getDay() === 6
-  let vipSlots: string[] = []
-  if (isSaturday) {
-    const MONTHS_PT = [
-      "janeiro","fevereiro","marco","abril","maio","junho",
-      "julho","agosto","setembro","outubro","novembro","dezembro",
-    ]
-    const targetMonthNormalized = MONTHS_PT[d.getMonth()]
-    const year = d.getFullYear()
-    vipSlots = vipPlans
-      .filter(
-        (p) =>
-          normalizeStr(p.month) === targetMonthNormalized &&
-          p.year === year &&
-          (p.status === "active" || p.status === "pending")
-      )
-      .map((p) => p.fixedTime)
-  }
+  const bookedSlots = allSlots.filter((slot) => occupied.has(slot))
+  const availableSlots = allSlots.filter((slot) => !occupied.has(slot))
+  return { allSlots, availableSlots, bookedSlots }
+}
 
-  const occupied = Array.from(new Set([...bookedSlots, ...vipSlots]))
-  return slots.filter((slot) => !occupied.includes(slot))
+export async function getAvailableTimeSlots(date: string): Promise<string[]> {
+  return (await getTimeSlotAvailability(date)).availableSlots
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

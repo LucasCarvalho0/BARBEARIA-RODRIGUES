@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
 import { forbiddenResponse, getRequestUser, unauthorizedResponse } from "@/lib/api-auth"
 
+class AppointmentSlotConflict extends Error {}
+
 // GET /api/appointments
 export async function GET(request: Request) {
   try {
@@ -39,31 +41,56 @@ export async function POST(request: Request) {
     if (services.length !== serviceIds.length || services.length !== body.services.length) {
       return NextResponse.json({ error: "Um ou mais serviços não estão disponíveis" }, { status: 400 })
     }
-    const booked = await prisma.appointment.findFirst({
-      where: { date: body.date, time: body.time, status: { in: ["pending", "confirmed"] } },
-      select: { id: true },
-    })
-    if (booked) return NextResponse.json({ error: "Este horário acabou de ser reservado" }, { status: 409 })
+    const appointment = await prisma.$transaction(async (tx) => {
+      // Serialize requests for this exact slot so simultaneous customers cannot both book it.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${body.date}), hashtext(${body.time}))`
 
-    const appointment = await prisma.appointment.create({
-      data: {
-        id: typeof body.id === "string" ? body.id : undefined,
-        clientName: user.name,
-        clientEmail: user.email,
-        clientWhatsapp: user.whatsapp || "",
-        barber: "Caique Rodrigues",
-        services,
-        date: body.date,
-        time: body.time,
-        totalPrice: services.reduce((total, service) => total + service.price, 0),
-        paymentMethod: ["pix", "credit", "debit", "cash"].includes(body.paymentMethod) ? body.paymentMethod : "pix",
-        status: "pending",
-        createdAt: new Date().toISOString(),
-        userId: user.id,
-      },
+      const booked = await tx.appointment.findFirst({
+        where: { date: body.date, time: body.time, status: { not: "cancelled" } },
+        select: { id: true },
+      })
+      if (booked) throw new AppointmentSlotConflict("Este horário acabou de ser reservado")
+
+      const requestedDate = new Date(`${body.date}T12:00:00Z`)
+      if (requestedDate.getUTCDay() === 6) {
+        const months = [
+          "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
+          "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+        ]
+        const vipPlans = await tx.vipPlan.findMany({
+          where: { year: requestedDate.getUTCFullYear(), status: { in: ["active", "pending"] } },
+          select: { month: true, fixedTime: true },
+        })
+        const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
+        const vipSlotTaken = vipPlans.some(
+          (plan) => normalize(plan.month) === months[requestedDate.getUTCMonth()] && plan.fixedTime === body.time,
+        )
+        if (vipSlotTaken) throw new AppointmentSlotConflict("Este horário está reservado para um plano VIP")
+      }
+
+      return tx.appointment.create({
+        data: {
+          id: typeof body.id === "string" ? body.id : undefined,
+          clientName: user.name,
+          clientEmail: user.email,
+          clientWhatsapp: user.whatsapp || "",
+          barber: "Caique Rodrigues",
+          services,
+          date: body.date,
+          time: body.time,
+          totalPrice: services.reduce((total, service) => total + service.price, 0),
+          paymentMethod: ["pix", "credit", "debit", "cash"].includes(body.paymentMethod) ? body.paymentMethod : "pix",
+          status: "pending",
+          createdAt: new Date().toISOString(),
+          userId: user.id,
+        },
+      })
     })
     return NextResponse.json(appointment, { status: 201 })
   } catch (error: any) {
+    if (error instanceof AppointmentSlotConflict) {
+      return NextResponse.json({ error: error.message }, { status: 409 })
+    }
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }

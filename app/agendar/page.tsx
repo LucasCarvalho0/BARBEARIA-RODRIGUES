@@ -21,6 +21,7 @@ import {
   Crown,
   Copy,
   Check,
+  X,
   MapPin,
   Phone,
 } from "lucide-react"
@@ -39,7 +40,7 @@ import { ClientBottomNav } from "@/components/client/client-bottom-nav"
 import {
   syncCurrentUser,
   getServices,
-  getAvailableTimeSlots,
+  getTimeSlotAvailability,
   saveAppointment,
   getBusinessSettings,
   getBlockedDates,
@@ -96,7 +97,9 @@ function BookingContent() {
   const [selectedTime, setSelectedTime] = useState<string>("")
   const [selectedPeriod, setSelectedPeriod] = useState<"Manhã" | "Tarde" | "Noite">("Manhã")
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("pix")
-  const [availableSlots, setAvailableSlots] = useState<string[]>([])
+  const [allSlots, setAllSlots] = useState<string[]>([])
+  const [bookedSlots, setBookedSlots] = useState<string[]>([])
+  const [slotLoadError, setSlotLoadError] = useState(false)
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [services, setServices] = useState<Service[]>([])
@@ -141,24 +144,50 @@ function BookingContent() {
     init()
   }, [router, preselectedServiceId])
 
-  const loadSlots = useCallback(async (date: Date) => {
-    setLoadingSlots(true)
+  const loadSlots = useCallback(async (date: Date, silent = false) => {
+    if (!silent) setLoadingSlots(true)
     const y = date.getFullYear()
     const m = String(date.getMonth() + 1).padStart(2, "0")
     const d = String(date.getDate()).padStart(2, "0")
     const dateStr = `${y}-${m}-${d}`
-    const slots = await getAvailableTimeSlots(dateStr)
-    setAvailableSlots(slots)
-    // Auto-select period that has slots
-    if (slots.some((t) => parseInt(t.split(":")[0]) < 12)) setSelectedPeriod("Manhã")
-    else if (slots.some((t) => { const h = parseInt(t.split(":")[0]); return h >= 12 && h < 18 })) setSelectedPeriod("Tarde")
-    else if (slots.some((t) => parseInt(t.split(":")[0]) >= 18)) setSelectedPeriod("Noite")
-    setLoadingSlots(false)
+    try {
+      const availability = await getTimeSlotAvailability(dateStr)
+      setAllSlots(availability.allSlots)
+      setBookedSlots(availability.bookedSlots)
+      setSlotLoadError(false)
+      setSelectedTime((current) => availability.bookedSlots.includes(current) ? "" : current)
+
+      if (!silent) {
+        if (availability.allSlots.some((time) => Number(time.split(":")[0]) < 12)) setSelectedPeriod("Manhã")
+        else if (availability.allSlots.some((time) => { const hour = Number(time.split(":")[0]); return hour >= 12 && hour < 18 })) setSelectedPeriod("Tarde")
+        else if (availability.allSlots.some((time) => Number(time.split(":")[0]) >= 18)) setSelectedPeriod("Noite")
+      }
+    } catch {
+      setAllSlots([])
+      setBookedSlots([])
+      setSlotLoadError(true)
+      setSelectedTime("")
+      if (!silent) toast.error("Não foi possível atualizar os horários. Tente novamente.")
+    } finally {
+      if (!silent) setLoadingSlots(false)
+    }
   }, [])
 
   useEffect(() => {
-    if (selectedDate) {
-      loadSlots(selectedDate)
+    if (!selectedDate) return
+    loadSlots(selectedDate)
+    const refreshSlots = () => loadSlots(selectedDate, true)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshSlots()
+    }
+    const interval = window.setInterval(refreshSlots, 15000)
+    window.addEventListener("focus", refreshSlots)
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener("focus", refreshSlots)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
   }, [selectedDate, loadSlots])
 
@@ -239,8 +268,15 @@ function BookingContent() {
       await saveAppointment(appointment)
       setConfirmed(true)
       toast.success("Reserva realizada com sucesso!")
-    } catch {
-      toast.error("Erro ao realizar reserva. Tente novamente.")
+    } catch (error) {
+      if (error instanceof Error && /reservado|ocupado/i.test(error.message)) {
+        toast.error("Esse horário acabou de ser reservado. Escolha outro horário.")
+        setSelectedTime("")
+        setStep(1)
+        await loadSlots(selectedDate)
+      } else {
+        toast.error("Erro ao realizar reserva. Tente novamente.")
+      }
     }
   }
 
@@ -274,7 +310,7 @@ function BookingContent() {
     setTimeout(() => setCopiedPix(false), 2500)
   }
 
-  const periodSlots = availableSlots.filter((time) => {
+  const periodSlots = allSlots.filter((time) => {
     const h = parseInt(time.split(":")[0])
     if (selectedPeriod === "Manhã") return h < 12
     if (selectedPeriod === "Tarde") return h >= 12 && h < 18
@@ -613,21 +649,35 @@ function BookingContent() {
                       <div key={i} className="h-11 rounded-xl bg-[#1B1B1B] animate-pulse" />
                     ))}
                   </div>
+                ) : slotLoadError ? (
+                  <p className="text-center text-xs text-red-300 py-6 border border-dashed border-red-500/40 rounded-2xl">
+                    Não foi possível confirmar os horários. Atualize a página e tente novamente.
+                  </p>
                 ) : periodSlots.length > 0 ? (
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
                     {periodSlots.map((time) => {
                       const active = selectedTime === time
+                      const booked = bookedSlots.includes(time)
                       return (
                         <button
                           key={time}
-                          onClick={() => setSelectedTime(time)}
-                          className={`py-3 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 ${
-                            active
+                          type="button"
+                          disabled={booked}
+                          aria-label={booked ? `${time}, horário já reservado` : `${time}, disponível`}
+                          title={booked ? "Horário já reservado" : "Selecionar horário"}
+                          onClick={() => !booked && setSelectedTime(time)}
+                          className={`py-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                            booked
+                              ? "bg-red-500/10 border border-red-500/40 text-red-400 cursor-not-allowed"
+                              : active
                               ? "bg-[#FFD500] text-[#050505] font-black shadow-[0_0_16px_rgba(255,213,0,0.3)]"
-                              : "bg-[#1B1B1B] border border-[#242424] text-white hover:border-[#FFD500]/60"
+                              : "bg-[#1B1B1B] border border-[#242424] text-white hover:border-[#FFD500]/60 active:scale-95"
                           }`}
                         >
-                          {time}
+                          <span className="inline-flex items-center justify-center gap-1.5">
+                            {time}
+                            {booked && <X className="h-3.5 w-3.5" aria-hidden="true" />}
+                          </span>
                         </button>
                       )
                     })}
