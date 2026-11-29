@@ -22,15 +22,18 @@ export default function RecuperarSenhaPage() {
     }
     setLoading(true)
     try {
-      await requestPasswordReset({
+      const { error } = await requestPasswordReset({
         email: email.trim().toLowerCase(),
         redirectTo: "/redefinir-senha",
       })
-      // Sempre mostrar sucesso para não revelar se e-mail existe
+      if (error) {
+        toast.error("Não foi possível enviar o e-mail agora. Tente novamente mais tarde.")
+        return
+      }
+      // A resposta de sucesso permanece genérica para não revelar se a conta existe.
       setSent(true)
     } catch {
-      // Mesmo em erro, mostrar mensagem genérica por segurança
-      setSent(true)
+      toast.error("Não foi possível enviar o e-mail agora. Tente novamente mais tarde.")
     } finally {
       setLoading(false)
     }
@@ -57,7 +60,7 @@ export default function RecuperarSenhaPage() {
               <div className="mb-6">
                 <h1 className="text-2xl font-extrabold tracking-tight mb-1">Recuperar Senha</h1>
                 <p className="text-sm text-[#A5A5A5]">
-                  Informe seu e-mail cadastrado para receber as instruções de recuperação de senha.
+                  Informe seu e-mail cadastrado para receber um link seguro para criar ou redefinir sua senha.
                 </p>
               </div>
 
@@ -90,7 +93,7 @@ export default function RecuperarSenhaPage() {
                       Enviando...
                     </span>
                   ) : (
-                    "Enviar Instruções"
+                    "Enviar link por e-mail"
                   )}
                 </Button>
               </form>
@@ -104,7 +107,7 @@ export default function RecuperarSenhaPage() {
                 <h2 className="text-xl font-extrabold mb-2">Instruções Enviadas!</h2>
                 <p className="text-sm text-[#A5A5A5] leading-relaxed">
                   Se existe uma conta com o e-mail <strong className="text-white">{email}</strong>,
-                  você receberá um link de recuperação em instantes.
+                  você receberá um link para criar ou redefinir sua senha em instantes.
                 </p>
                 <p className="text-xs text-[#A5A5A5] mt-3">
                   Verifique também sua caixa de spam.

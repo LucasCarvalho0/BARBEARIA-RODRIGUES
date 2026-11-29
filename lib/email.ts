@@ -9,8 +9,7 @@ const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "noreply@agendamento2027.ver
 async function sendEmail(to: string, subject: string, html: string) {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) {
-    console.warn("[email] RESEND_API_KEY não configurada. E-mail não enviado para:", to)
-    return
+    throw new Error("Serviço de e-mail não configurado")
   }
 
   const res = await fetch("https://api.resend.com/emails", {
@@ -71,6 +70,11 @@ export async function sendVerificationEmail(email: string, name: string, verific
 }
 
 export async function sendResetPasswordEmail(email: string, name: string, resetUrl: string) {
+  const escapeHtml = (value: string) => value.replace(/[&<>\"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;", "'": "&#39;",
+  })[character]!)
+  const safeName = escapeHtml(name || "cliente")
+  const safeUrl = resetUrl.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")
   const html = `
     <!DOCTYPE html>
     <html lang="pt-BR">
@@ -101,14 +105,14 @@ export async function sendResetPasswordEmail(email: string, name: string, resetU
             <tr>
               <td style="padding:32px;">
                 <h1 style="color:#FFFFFF;font-size:22px;font-weight:800;margin:0 0 8px;">Redefinição de Senha</h1>
-                <p style="color:#A5A5A5;font-size:14px;margin:0 0 24px;">Olá, <strong style="color:#FFFFFF;">${name}</strong>!</p>
+                  <p style="color:#A5A5A5;font-size:14px;margin:0 0 24px;">Olá, <strong style="color:#FFFFFF;">${safeName}</strong>!</p>
                 <p style="color:#A5A5A5;font-size:14px;line-height:1.6;margin:0 0 24px;">
                   Recebemos uma solicitação para redefinir a senha da sua conta. Clique no botão abaixo para criar uma nova senha:
                 </p>
                 <table cellpadding="0" cellspacing="0" width="100%">
                   <tr>
                     <td align="center">
-                      <a href="${resetUrl}" style="display:inline-block;background:#FFD500;color:#050505;font-weight:800;font-size:14px;text-decoration:none;padding:14px 32px;border-radius:12px;text-transform:uppercase;letter-spacing:1px;">
+                      <a href="${safeUrl}" style="display:inline-block;background:#FFD500;color:#050505;font-weight:800;font-size:14px;text-decoration:none;padding:14px 32px;border-radius:12px;text-transform:uppercase;letter-spacing:1px;">
                         Redefinir Senha
                       </a>
                     </td>
@@ -121,7 +125,7 @@ export async function sendResetPasswordEmail(email: string, name: string, resetU
                 <div style="border-top:1px solid #242424;margin-top:24px;padding-top:16px;">
                   <p style="color:#555555;font-size:11px;margin:0;">
                     Se o botão não funcionar, copie e cole este link no navegador:<br>
-                    <span style="color:#FFD500;">${resetUrl}</span>
+                    <span style="color:#FFD500;">${safeUrl}</span>
                   </p>
                 </div>
               </td>

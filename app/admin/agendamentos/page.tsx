@@ -63,6 +63,7 @@ const paymentLabels: Record<string, string> = {
   credit: "Cartão de Crédito",
   debit: "Cartão de Débito",
   cash: "Dinheiro",
+  promo_natal_2026: "Corte grátis (Especial de Natal)",
 };
 
 export default function AdminAgendamentosPage() {

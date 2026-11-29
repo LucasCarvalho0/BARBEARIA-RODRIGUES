@@ -18,6 +18,7 @@ import {
   User as UserIcon,
   Phone,
   AlertCircle,
+  Gift,
 } from "lucide-react"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
@@ -28,7 +29,9 @@ import {
   getVipPlans,
   getBusinessSettings,
   getEffectivePlanTiers,
+  getChristmasPromotionProgress,
 } from "@/lib/store"
+import type { ChristmasPromotionProgress } from "@/lib/store"
 import { getServiceImage } from "@/lib/service-images"
 import type { Service, Appointment, VipPlan, BusinessSettings, User } from "@/lib/types"
 
@@ -50,6 +53,7 @@ export default function ClientHomePage() {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [vipPlans, setVipPlans] = useState<VipPlan[]>([])
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
+  const [christmas, setChristmas] = useState<ChristmasPromotionProgress | null>(null)
   const [search, setSearch] = useState("")
   const [activeCategory, setActiveCategory] = useState("all")
 
@@ -62,11 +66,12 @@ export default function ClientHomePage() {
       }
       setUser(currentUser)
 
-      const [srv, apts, vips, biz] = await Promise.all([
+      const [srv, apts, vips, biz, promo] = await Promise.all([
         getServices(),
         getAppointments(),
         getVipPlans(),
         getBusinessSettings(),
+        getChristmasPromotionProgress().catch(() => null),
       ])
 
       setServices(srv.filter((s) => s.active))
@@ -81,6 +86,7 @@ export default function ClientHomePage() {
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       )
       setSettings(biz)
+      setChristmas(promo)
       setMounted(true)
     }
     load()
@@ -190,6 +196,27 @@ export default function ClientHomePage() {
             >
               Completar Perfil <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+          </section>
+        )}
+
+        {christmas && (christmas.active || christmas.startsLater) && (
+          <section className="rounded-2xl border border-red-500/30 bg-gradient-to-r from-red-950/60 via-[#111111] to-[#111111] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-red-500/15 text-red-300 flex items-center justify-center shrink-0">
+                <Gift className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-extrabold text-white">Especial de Natal: 10 cortes + 1 grátis</p>
+                <p className="text-xs text-[#A5A5A5] mt-1">Válido de 1 a 31 de dezembro de 2026. Cada corte concluído conta para o prêmio.</p>
+                {christmas.active && <>
+                  <div className="mt-3 h-2 rounded-full bg-[#242424] overflow-hidden" role="progressbar" aria-valuenow={christmas.cutProgress} aria-valuemin={0} aria-valuemax={christmas.cutGoal}>
+                    <div className="h-full bg-red-400 rounded-full transition-all" style={{ width: `${Math.min(100, christmas.cutProgress / christmas.cutGoal * 100)}%` }} />
+                  </div>
+                  <p className="text-xs text-white mt-1.5">{christmas.availableRewards > 0 ? `Você tem ${christmas.availableRewards} corte${christmas.availableRewards > 1 ? "s" : ""} grátis disponível.` : `${christmas.cutProgress} de ${christmas.cutGoal} cortes concluídos neste ciclo.`}</p>
+                </>}
+              </div>
+            </div>
+            {christmas.availableRewards > 0 && christmas.active && <Link href="/agendar?promotion=christmas_2026" className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-500 text-white font-extrabold text-xs uppercase flex items-center justify-center gap-2 shrink-0 hover:bg-red-400">Agendar grátis <ArrowRight className="h-4 w-4" /></Link>}
           </section>
         )}
 

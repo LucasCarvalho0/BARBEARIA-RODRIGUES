@@ -502,6 +502,27 @@ export async function getAvailableTimeSlots(date: string): Promise<string[]> {
   return (await getTimeSlotAvailability(date)).availableSlots
 }
 
+export interface ChristmasPromotionProgress {
+  campaign: string
+  startDate: string
+  endDate: string
+  active: boolean
+  startsLater: boolean
+  completedCuts: number
+  cutGoal: number
+  cutProgress: number
+  earnedRewards: number
+  usedRewards: number
+  availableRewards: number
+  rewards: { date: string; time: string; status: string }[]
+}
+
+export async function getChristmasPromotionProgress(): Promise<ChristmasPromotionProgress> {
+  return apiFetch<ChristmasPromotionProgress>("/api/promotions/christmas-2026/progress", {
+    cache: "no-store",
+  })
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // SATURDAY UTILS
 // ═══════════════════════════════════════════════════════════════════════════

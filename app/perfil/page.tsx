@@ -10,13 +10,12 @@ import { Label } from "@/components/ui/label"
 import { ClientHeader } from "@/components/client/client-header"
 import { ClientBottomNav } from "@/components/client/client-bottom-nav"
 import { syncCurrentUser, setCurrentUser, getBusinessSettings, getVipPlans, updateUserProfile } from "@/lib/store"
-import { signOut, changePassword, useSession } from "@/lib/auth-client"
+import { signOut } from "@/lib/auth-client"
 import { toast } from "sonner"
 import type { User, BusinessSettings, VipPlan } from "@/lib/types"
 
 export default function ClientProfilePage() {
   const router = useRouter()
-  const { data: session } = useSession()
   const [user, setUser] = useState<User | null>(null)
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [activeVip, setActiveVip] = useState<VipPlan | null>(null)
@@ -30,13 +29,13 @@ export default function ClientProfilePage() {
   const [showNew, setShowNew] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [pwLoading, setPwLoading] = useState(false)
+  const [hasPassword, setHasPassword] = useState(true)
 
   // Seção de atualização do WhatsApp
   const [whatsappInput, setWhatsappInput] = useState("")
   const [phoneLoading, setPhoneLoading] = useState(false)
 
-  // Verificar se conta tem provedor Google (sem senha local)
-  const isGoogleOnly = session?.user && !(session.user as any).hasPassword
+  const isGoogleOnly = !hasPassword
 
   useEffect(() => {
     const load = async () => {
@@ -47,9 +46,13 @@ export default function ClientProfilePage() {
       }
       setUser(current)
       setWhatsappInput(current.whatsapp || "")
-      const [biz, plans] = await Promise.all([getBusinessSettings(), getVipPlans()])
+      const [biz, plans, passwordStatus] = await Promise.all([
+        getBusinessSettings(), getVipPlans(),
+        fetch("/api/users/me/password", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).catch(() => null),
+      ])
       setSettings(biz)
       setActiveVip(plans.find((p) => p.clientEmail === current.email && p.status === "active") || null)
+      if (passwordStatus) setHasPassword(Boolean(passwordStatus.hasPassword))
       setMounted(true)
     }
     load()
@@ -108,28 +111,22 @@ export default function ClientProfilePage() {
 
     setPwLoading(true)
     try {
-      const payload: any = {
-        newPassword,
-        revokeOtherSessions: true,
-      }
-      // Apenas exigir senha atual se não for conta Google-only
-      if (!isGoogleOnly) {
-        if (!currentPassword) {
-          toast.error("Informe a senha atual")
-          setPwLoading(false)
-          return
-        }
-        payload.currentPassword = currentPassword
-      }
-
-      const { error } = await changePassword(payload)
-
-      if (error) {
-        toast.error(error.message || "Erro ao alterar senha")
+      if (!isGoogleOnly && !currentPassword) {
+        toast.error("Informe a senha atual")
         return
       }
-
-      toast.success("Senha alterada com sucesso!")
+      const response = await fetch("/api/users/me/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword, ...(isGoogleOnly ? {} : { currentPassword }) }),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        toast.error(result.error || "Erro ao alterar senha")
+        return
+      }
+      setHasPassword(true)
+      toast.success(isGoogleOnly ? "Senha criada. Agora você também pode entrar com e-mail e senha." : "Senha alterada com sucesso!")
       setCurrentPassword("")
       setNewPassword("")
       setConfirmNewPassword("")

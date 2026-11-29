@@ -45,7 +45,9 @@ import {
   getBusinessSettings,
   getBlockedDates,
   updateUserProfile,
+  getChristmasPromotionProgress,
 } from "@/lib/store"
+import { CHRISTMAS_CAMPAIGN_KEY, isChristmasCutService } from "@/lib/christmas-promotion"
 import { getServiceImage } from "@/lib/service-images"
 import { generateId } from "@/lib/utils"
 import type { Service, User, BusinessSettings } from "@/lib/types"
@@ -89,6 +91,7 @@ function BookingContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const preselectedServiceId = searchParams.get("service")
+  const isChristmasPromo = searchParams.get("promotion") === CHRISTMAS_CAMPAIGN_KEY
 
   const [mounted, setMounted] = useState(false)
   const [step, setStep] = useState(0)
@@ -112,6 +115,7 @@ function BookingContent() {
   const [savingPhone, setSavingPhone] = useState(false)
 
   const [viewMonth, setViewMonth] = useState(() => {
+    if (isChristmasPromo) return new Date(2026, 11, 1)
     const n = new Date()
     return new Date(n.getFullYear(), n.getMonth(), 1)
   })
@@ -135,6 +139,21 @@ function BookingContent() {
       setServices(activeServices)
       setBlockedDates(blocked)
 
+      if (isChristmasPromo) {
+        try {
+          const progress = await getChristmasPromotionProgress()
+          if (!progress.active || progress.availableRewards < 1) {
+            toast.error("Você não tem um corte grátis disponível neste momento.")
+            router.replace("/inicio")
+            return
+          }
+        } catch {
+          toast.error("Não foi possível confirmar seu prêmio. Tente novamente.")
+          router.replace("/inicio")
+          return
+        }
+      }
+
       if (preselectedServiceId) {
         const found = activeServices.find((s) => s.id === preselectedServiceId)
         if (found) setSelectedServices([found])
@@ -142,7 +161,7 @@ function BookingContent() {
       setMounted(true)
     }
     init()
-  }, [router, preselectedServiceId])
+  }, [router, preselectedServiceId, isChristmasPromo])
 
   const loadSlots = useCallback(async (date: Date, silent = false) => {
     if (!silent) setLoadingSlots(true)
@@ -211,15 +230,21 @@ function BookingContent() {
   const totalDuration = selectedServices.reduce((sum, s) => sum + s.duration, 0)
 
   const toggleService = (service: Service) => {
+    if (isChristmasPromo && !isChristmasCutService(service.name)) {
+      toast.error("O prêmio pode ser usado em um serviço de corte.")
+      return
+    }
     setSelectedServices((prev) =>
       prev.find((s) => s.id === service.id)
         ? prev.filter((s) => s.id !== service.id)
-        : [...prev, service]
+        : isChristmasPromo ? [service] : [...prev, service]
     )
   }
 
   const canAdvance = () => {
-    if (step === 0) return selectedServices.length > 0
+    if (step === 0) return isChristmasPromo
+      ? selectedServices.length === 1 && isChristmasCutService(selectedServices[0].name)
+      : selectedServices.length > 0
     if (step === 1) return selectedDate !== null && selectedTime !== ""
     return true
   }
@@ -258,8 +283,9 @@ function BookingContent() {
       services: selectedServices,
       date: `${y}-${m}-${d}`,
       time: selectedTime,
-      totalPrice,
-      paymentMethod,
+      totalPrice: isChristmasPromo ? 0 : totalPrice,
+      paymentMethod: isChristmasPromo ? "promo_natal_2026" as const : paymentMethod,
+      ...(isChristmasPromo ? { promotion: CHRISTMAS_CAMPAIGN_KEY } : {}),
       status: "pending" as const,
       createdAt: new Date().toISOString(),
     }
@@ -269,7 +295,7 @@ function BookingContent() {
       setConfirmed(true)
       toast.success("Reserva realizada com sucesso!")
     } catch (error) {
-      if (error instanceof Error && /reservado|ocupado/i.test(error.message)) {
+      if (error instanceof Error && /reservado|ocupado|prêmio|promoção|corte grátis/i.test(error.message)) {
         toast.error("Esse horário acabou de ser reservado. Escolha outro horário.")
         setSelectedTime("")
         setStep(1)
@@ -357,12 +383,12 @@ function BookingContent() {
               </div>
               <div className="flex justify-between">
                 <span className="text-[#A5A5A5]">Pagamento</span>
-                <span className="font-bold">{paymentOptions.find((p) => p.value === paymentMethod)?.label}</span>
+                <span className="font-bold">{isChristmasPromo ? "Especial de Natal — grátis" : paymentOptions.find((p) => p.value === paymentMethod)?.label}</span>
               </div>
               <div className="pt-3 border-t border-[#242424] flex justify-between items-center">
                 <span className="font-bold text-[#A5A5A5]">Total</span>
                 <span className="font-black text-xl text-[#FFD500]">
-                  R$ {totalPrice.toFixed(2).replace(".", ",")}
+                  R$ {(isChristmasPromo ? 0 : totalPrice).toFixed(2).replace(".", ",")}
                 </span>
               </div>
             </div>
@@ -529,15 +555,17 @@ function BookingContent() {
                 </h3>
                 <div className="flex items-center gap-2">
                   <button
+                    disabled={isChristmasPromo}
                     onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))}
-                    className="w-9 h-9 rounded-xl bg-[#1B1B1B] border border-[#242424] flex items-center justify-center hover:border-[#FFD500] transition-colors"
+                    className="w-9 h-9 rounded-xl bg-[#1B1B1B] border border-[#242424] flex items-center justify-center hover:border-[#FFD500] transition-colors disabled:opacity-30"
                     aria-label="Mês anterior"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <button
+                    disabled={isChristmasPromo}
                     onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))}
-                    className="w-9 h-9 rounded-xl bg-[#1B1B1B] border border-[#242424] flex items-center justify-center hover:border-[#FFD500] transition-colors"
+                    className="w-9 h-9 rounded-xl bg-[#1B1B1B] border border-[#242424] flex items-center justify-center hover:border-[#FFD500] transition-colors disabled:opacity-30"
                     aria-label="Próximo mês"
                   >
                     <ChevronRight className="h-4 w-4" />
@@ -561,7 +589,7 @@ function BookingContent() {
                     return <div key={`empty-${idx}`} className="aspect-square rounded-xl bg-[#0B0B0B]/50" />
                   }
 
-                  const isOpen = isDateOpenForBusiness(date, settings, blockedDates)
+                  const isOpen = isDateOpenForBusiness(date, settings, blockedDates) && (!isChristmasPromo || (date.getFullYear() === 2026 && date.getMonth() === 11))
                   const isSelected =
                     selectedDate &&
                     selectedDate.getFullYear() === date.getFullYear() &&
@@ -695,6 +723,7 @@ function BookingContent() {
         {/* STEP 2: PAYMENT */}
         {step === 2 && (
           <section className="flex flex-col gap-5 animate-fade-in">
+            {isChristmasPromo && <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100"><strong>Seu prêmio de Natal</strong><p className="mt-1 text-xs text-red-100/80">Este agendamento é um corte grátis conquistado com 10 cortes concluídos. Escolha a data e o horário em dezembro.</p></div>}
             <div className="bg-[#111111] border border-[#242424] rounded-3xl p-5 space-y-3 text-sm">
               <h3 className="font-extrabold text-base">Resumo do Agendamento</h3>
               <div className="flex justify-between text-[#A5A5A5]">
@@ -712,13 +741,14 @@ function BookingContent() {
                 <span className="text-white font-semibold">{totalDuration} min</span>
               </div>
               <div className="pt-3 border-t border-[#242424] flex justify-between items-center">
-                <span className="font-bold text-[#A5A5A5]">Total</span>
+                <span className="font-bold text-[#A5A5A5]">{isChristmasPromo ? "Valor do prêmio" : "Total"}</span>
                 <span className="text-2xl font-black text-[#FFD500]">
-                  R$ {totalPrice.toFixed(2).replace(".", ",")}
+                  R$ {(isChristmasPromo ? 0 : totalPrice).toFixed(2).replace(".", ",")}
                 </span>
               </div>
             </div>
 
+            {!isChristmasPromo && <>
             <div>
               <h3 className="text-base font-extrabold mb-3">Forma de Pagamento</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -759,6 +789,7 @@ function BookingContent() {
                 </Button>
               </div>
             )}
+            </>}
           </section>
         )}
       </main>
@@ -766,10 +797,10 @@ function BookingContent() {
       {/* Sticky Bottom Action Bar */}
       <div className="fixed bottom-[76px] md:bottom-0 left-0 right-0 bg-[#050505]/95 backdrop-blur-xl border-t border-[#242424] py-3 px-4 z-40">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          <div>
-            <span className="text-[10px] uppercase font-bold text-[#A5A5A5] block">Total</span>
+              <div>
+            <span className="text-[10px] uppercase font-bold text-[#A5A5A5] block">{isChristmasPromo ? "Corte grátis" : "Total"}</span>
             <span className="text-lg sm:text-xl font-black text-[#FFD500]">
-              R$ {totalPrice.toFixed(2).replace(".", ",")}
+              R$ {(isChristmasPromo ? 0 : totalPrice).toFixed(2).replace(".", ",")}
             </span>
           </div>
           <div className="flex items-center gap-2 flex-1 max-w-sm justify-end">
@@ -795,7 +826,7 @@ function BookingContent() {
                 onClick={handleConfirm}
                 className="flex-1 h-11 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold uppercase tracking-wider text-xs btn-yellow-glow"
               >
-                Confirmar Reserva
+                {isChristmasPromo ? "Agendar corte grátis" : "Confirmar Reserva"}
               </Button>
             )}
           </div>
