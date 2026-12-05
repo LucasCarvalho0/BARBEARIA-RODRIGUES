@@ -73,10 +73,10 @@ export async function POST(request: Request) {
     const appointment = await prisma.$transaction(async (tx) => {
       if (isChristmasReward) {
         // Serialize reward claims for this client so rapid duplicate requests cannot spend one reward twice.
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${CHRISTMAS_CAMPAIGN_KEY}))`
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${CHRISTMAS_CAMPAIGN_KEY}))::text`
       }
       // Serialize requests for this exact slot so simultaneous customers cannot both book it.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${body.date}), hashtext(${body.time}))`
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${body.date}), hashtext(${body.time}))::text`
 
       const booked = await tx.appointment.findFirst({
         where: { date: body.date, time: body.time, status: { not: "cancelled" } },
