@@ -105,6 +105,7 @@ function BookingContent() {
   const [slotLoadError, setSlotLoadError] = useState(false)
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
+  const [savingAppointment, setSavingAppointment] = useState(false)
   const [services, setServices] = useState<Service[]>([])
   const [blockedDates, setBlockedDates] = useState<string[]>([])
   const [user, setUser] = useState<User | null>(null)
@@ -269,7 +270,7 @@ function BookingContent() {
   }
 
   const executeBooking = async (phone: string) => {
-    if (!user || !selectedDate) return
+    if (!user || !selectedDate || savingAppointment) return
     const y = selectedDate.getFullYear()
     const m = String(selectedDate.getMonth() + 1).padStart(2, "0")
     const d = String(selectedDate.getDate()).padStart(2, "0")
@@ -291,18 +292,22 @@ function BookingContent() {
     }
 
     try {
+      setSavingAppointment(true)
       await saveAppointment(appointment)
       setConfirmed(true)
       toast.success("Reserva realizada com sucesso!")
     } catch (error) {
-      if (error instanceof Error && /reservado|ocupado|prêmio|promoção|corte grátis/i.test(error.message)) {
+      const message = error instanceof Error ? error.message : "Erro desconhecido"
+      if (/reservado|ocupado|prêmio|promoção|corte grátis/i.test(message)) {
         toast.error("Esse horário acabou de ser reservado. Escolha outro horário.")
         setSelectedTime("")
         setStep(1)
         await loadSlots(selectedDate)
       } else {
-        toast.error("Erro ao realizar reserva. Tente novamente.")
+        toast.error(`Não foi possível realizar a reserva: ${message}`)
       }
+    } finally {
+      setSavingAppointment(false)
     }
   }
 
@@ -824,9 +829,10 @@ function BookingContent() {
             ) : (
               <Button
                 onClick={handleConfirm}
-                className="flex-1 h-11 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold uppercase tracking-wider text-xs btn-yellow-glow"
+                disabled={savingAppointment}
+                className="flex-1 h-11 rounded-xl bg-[#FFD500] text-[#050505] font-extrabold uppercase tracking-wider text-xs btn-yellow-glow disabled:opacity-50"
               >
-                {isChristmasPromo ? "Agendar corte grátis" : "Confirmar Reserva"}
+                {savingAppointment ? "Agendando..." : isChristmasPromo ? "Agendar corte grátis" : "Confirmar Reserva"}
               </Button>
             )}
           </div>
