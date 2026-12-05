@@ -443,7 +443,7 @@ export default function AdminAgendamentosPage() {
                             .toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <span className="font-extrabold text-sm text-white group-hover:text-[#FFD500] transition-colors truncate block flex items-center gap-1">
+                          <span className="font-extrabold text-sm text-white group-hover:text-[#FFD500] transition-colors truncate flex items-center gap-1">
                             {apt.clientName || "Cliente sem nome"}
                             <Eye className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-[#FFD500] shrink-0" />
                           </span>
