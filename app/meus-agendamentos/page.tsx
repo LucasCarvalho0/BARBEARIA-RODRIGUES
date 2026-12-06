@@ -74,6 +74,31 @@ export default function MyAppointmentsPage() {
     load()
   }, [router])
 
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    const refreshAppointments = async () => {
+      try {
+        const data = await getAppointments()
+        if (!active) return
+        setAppointments(
+          data
+            .filter((appointment) => appointment.clientEmail === user.email)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+        )
+      } catch {
+        // Keep the last loaded appointments if the network is temporarily unavailable.
+      }
+    }
+    const interval = window.setInterval(refreshAppointments, 10000)
+    window.addEventListener("focus", refreshAppointments)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener("focus", refreshAppointments)
+    }
+  }, [user])
+
   const handleCancel = async (id: string) => {
     await updateAppointment(id, { status: "cancelled" })
     setAppointments((prev) =>
@@ -167,7 +192,7 @@ export default function MyAppointmentsPage() {
             {appointments.map((apt) => {
               const status = statusConfig[apt.status]
               const StatusIcon = status.icon
-              const isCancellable = apt.status === "pending" || apt.status === "confirmed"
+              const isCancellable = apt.status === "pending"
               return (
                 <div
                   key={apt.id}

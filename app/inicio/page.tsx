@@ -33,6 +33,7 @@ import {
 } from "@/lib/store"
 import type { ChristmasPromotionProgress } from "@/lib/store"
 import { getServiceImage } from "@/lib/service-images"
+import { getChristmasCampaign } from "@/lib/christmas-promotion"
 import type { Service, Appointment, VipPlan, BusinessSettings, User } from "@/lib/types"
 
 const MONTHS_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
@@ -47,6 +48,7 @@ const categories = [
 
 export default function ClientHomePage() {
   const router = useRouter()
+  const christmasCampaign = getChristmasCampaign()
   const [mounted, setMounted] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [services, setServices] = useState<Service[]>([])
@@ -91,6 +93,19 @@ export default function ClientHomePage() {
     }
     load()
   }, [router])
+
+  useEffect(() => {
+    if (!user) return
+    const refreshChristmasProgress = () => {
+      getChristmasPromotionProgress().then(setChristmas).catch(() => {})
+    }
+    const interval = window.setInterval(refreshChristmasProgress, 30000)
+    window.addEventListener("focus", refreshChristmasProgress)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener("focus", refreshChristmasProgress)
+    }
+  }, [user])
 
   const filteredServices = useMemo(() => {
     return services.filter((s) => {
@@ -206,17 +221,18 @@ export default function ClientHomePage() {
                 <Gift className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-extrabold text-white">Especial de Natal: 10 cortes + 1 grátis</p>
-                <p className="text-xs text-[#A5A5A5] mt-1">Válido de 1 a 31 de dezembro de 2026. Cada corte concluído conta para o prêmio.</p>
+                <p className="font-extrabold text-white">Especial de Natal: 10 cortes + 1 serviço grátis</p>
+                <p className="text-xs text-[#A5A5A5] mt-1">A contagem e os resgates acontecem de 1º a 31 de dezembro de {christmasCampaign.year}. A cada 10 cortes confirmados pelo barbeiro, escolha um serviço grátis.</p>
+                {christmas.startsLater && <p className="text-xs text-red-200 mt-2">A contagem começa em 1º de dezembro.</p>}
                 {christmas.active && <>
                   <div className="mt-3 h-2 rounded-full bg-[#242424] overflow-hidden" role="progressbar" aria-valuenow={christmas.cutProgress} aria-valuemin={0} aria-valuemax={christmas.cutGoal}>
                     <div className="h-full bg-red-400 rounded-full transition-all" style={{ width: `${Math.min(100, christmas.cutProgress / christmas.cutGoal * 100)}%` }} />
                   </div>
-                  <p className="text-xs text-white mt-1.5">{christmas.availableRewards > 0 ? `Você tem ${christmas.availableRewards} corte${christmas.availableRewards > 1 ? "s" : ""} grátis disponível.` : `${christmas.cutProgress} de ${christmas.cutGoal} cortes concluídos neste ciclo.`}</p>
+                  <p className="text-xs text-white mt-1.5">{christmas.availableRewards > 0 ? `Você tem ${christmas.availableRewards} serviço(s) grátis para agendar.` : `${christmas.cutProgress} de ${christmas.cutGoal} cortes confirmados neste ciclo.`}</p>
                 </>}
               </div>
             </div>
-            {christmas.availableRewards > 0 && christmas.active && <Link href="/agendar?promotion=christmas_2026" className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-500 text-white font-extrabold text-xs uppercase flex items-center justify-center gap-2 shrink-0 hover:bg-red-400">Agendar grátis <ArrowRight className="h-4 w-4" /></Link>}
+            {christmas.availableRewards > 0 && <Link href={`/agendar?promotion=${christmas.campaign}`} className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-500 text-white font-extrabold text-xs uppercase flex items-center justify-center gap-2 shrink-0 hover:bg-red-400">Agendar serviço grátis <ArrowRight className="h-4 w-4" /></Link>}
           </section>
         )}
 

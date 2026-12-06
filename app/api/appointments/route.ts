@@ -3,12 +3,8 @@ import { NextResponse } from "next/server"
 import { forbiddenResponse, getRequestUser, unauthorizedResponse } from "@/lib/api-auth"
 import {
   appointmentHasChristmasCut,
-  CHRISTMAS_CAMPAIGN_END,
-  CHRISTMAS_CAMPAIGN_KEY,
-  CHRISTMAS_CAMPAIGN_START,
   CHRISTMAS_CUT_GOAL,
-  CHRISTMAS_PAYMENT_METHOD,
-  isChristmasCutService,
+  getChristmasCampaign,
 } from "@/lib/christmas-promotion"
 
 class AppointmentSlotConflict extends Error {}
@@ -51,29 +47,24 @@ export async function POST(request: Request) {
     if (services.length !== serviceIds.length || services.length !== body.services.length) {
       return NextResponse.json({ error: "Um ou mais serviços não estão disponíveis" }, { status: 400 })
     }
-    const isChristmasReward = body.promotion === CHRISTMAS_CAMPAIGN_KEY
+    const campaign = getChristmasCampaign()
+    const isChristmasReward = body.promotion === campaign.key
     if (body.promotion && !isChristmasReward) {
       return NextResponse.json({ error: "Promoção inválida" }, { status: 400 })
     }
     if (isChristmasReward) {
-      const todayInSaoPaulo = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
-      }).format(new Date())
-      if (todayInSaoPaulo < CHRISTMAS_CAMPAIGN_START || todayInSaoPaulo > CHRISTMAS_CAMPAIGN_END) {
+      if (!campaign.active) {
         return NextResponse.json({ error: "O Especial de Natal está encerrado" }, { status: 400 })
       }
-      if (body.date < CHRISTMAS_CAMPAIGN_START || body.date > CHRISTMAS_CAMPAIGN_END) {
-        return NextResponse.json({ error: "O corte grátis deve ser agendado em dezembro de 2026" }, { status: 400 })
-      }
-      if (services.length !== 1 || !isChristmasCutService(services[0].name)) {
-        return NextResponse.json({ error: "Escolha um único serviço de corte para usar o prêmio" }, { status: 400 })
+      if (body.date < campaign.startDate || body.date > campaign.endDate) {
+        return NextResponse.json({ error: "O serviço grátis deve ser agendado em dezembro" }, { status: 400 })
       }
     }
 
     const appointment = await prisma.$transaction(async (tx) => {
       if (isChristmasReward) {
         // Serialize reward claims for this client so rapid duplicate requests cannot spend one reward twice.
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${CHRISTMAS_CAMPAIGN_KEY}))::text`
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${campaign.key}))::text`
       }
       // Serialize requests for this exact slot so simultaneous customers cannot both book it.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${body.date}), hashtext(${body.time}))::text`
@@ -88,18 +79,20 @@ export async function POST(request: Request) {
         const [completedAppointments, claimedRewards] = await Promise.all([
           tx.appointment.findMany({
             where: {
-              OR: [{ userId: user.id }, { clientEmail: user.email }],
-              date: { gte: CHRISTMAS_CAMPAIGN_START, lte: CHRISTMAS_CAMPAIGN_END },
-              status: "completed",
-              paymentMethod: { not: CHRISTMAS_PAYMENT_METHOD },
+              AND: [
+                { OR: [{ userId: user.id }, { clientEmail: user.email }] },
+                { date: { gte: campaign.startDate, lte: campaign.endDate } },
+                { status: { in: ["confirmed", "completed"] } },
+                { paymentMethod: { not: campaign.paymentMethod } },
+              ],
             },
             select: { services: true },
           }),
           tx.appointment.count({
             where: {
               OR: [{ userId: user.id }, { clientEmail: user.email }],
-              date: { gte: CHRISTMAS_CAMPAIGN_START, lte: CHRISTMAS_CAMPAIGN_END },
-              paymentMethod: CHRISTMAS_PAYMENT_METHOD,
+              date: { gte: campaign.startDate, lte: campaign.endDate },
+              paymentMethod: campaign.paymentMethod,
               status: { not: "cancelled" },
             },
           }),
@@ -108,7 +101,7 @@ export async function POST(request: Request) {
           appointmentHasChristmasCut(item.services),
         ).length
         if (Math.floor(completedCuts / CHRISTMAS_CUT_GOAL) <= claimedRewards) {
-          throw new ChristmasRewardUnavailable("Você ainda não tem um corte grátis disponível")
+          throw new ChristmasRewardUnavailable("Você ainda não tem um serviço grátis disponível")
         }
       }
 
@@ -141,7 +134,7 @@ export async function POST(request: Request) {
           time: body.time,
           totalPrice: isChristmasReward ? 0 : services.reduce((total, service) => total + service.price, 0),
           paymentMethod: isChristmasReward
-            ? CHRISTMAS_PAYMENT_METHOD
+            ? campaign.paymentMethod
             : ["pix", "credit", "debit", "cash"].includes(body.paymentMethod) ? body.paymentMethod : "pix",
           status: "pending",
           createdAt: new Date().toISOString(),

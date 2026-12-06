@@ -20,7 +20,17 @@ export async function PATCH(
       if (body.status !== "cancelled" || Object.keys(body).some((key) => key !== "status")) {
         return forbiddenResponse()
       }
-      const updated = await prisma.appointment.update({ where: { id }, data: { status: "cancelled" } })
+      if (appointment.status !== "pending") {
+        return NextResponse.json({ error: "Apenas agendamentos pendentes podem ser cancelados" }, { status: 409 })
+      }
+      const result = await prisma.appointment.updateMany({
+        where: { id, userId: user.id, status: "pending" },
+        data: { status: "cancelled" },
+      })
+      if (result.count === 0) {
+        return NextResponse.json({ error: "Este agendamento já foi atualizado pela barbearia" }, { status: 409 })
+      }
+      const updated = await prisma.appointment.findUnique({ where: { id } })
       return NextResponse.json(updated)
     }
 

@@ -1,8 +1,23 @@
-export const CHRISTMAS_CAMPAIGN_KEY = "christmas_2026"
-export const CHRISTMAS_PAYMENT_METHOD = "promo_natal_2026"
-export const CHRISTMAS_CAMPAIGN_START = "2026-12-01"
-export const CHRISTMAS_CAMPAIGN_END = "2026-12-31"
 export const CHRISTMAS_CUT_GOAL = 10
+
+export function getSaoPauloDate(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+}
+
+export function getChristmasCampaign(today = getSaoPauloDate()) {
+  const year = Number(today.slice(0, 4))
+  const startDate = `${year}-12-01`
+  const endDate = `${year}-12-31`
+  return {
+    year,
+    key: `christmas_${year}`,
+    paymentMethod: `promo_natal_${year}`,
+    startDate,
+    endDate,
+    active: today >= startDate && today <= endDate,
+    startsLater: today < startDate && today.slice(5, 7) === "11",
+  }
+}
 
 export function isChristmasCutService(name: string): boolean {
   const normalized = name

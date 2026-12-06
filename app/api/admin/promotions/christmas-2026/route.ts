@@ -3,18 +3,11 @@ import { forbiddenResponse, getRequestUser, unauthorizedResponse } from "@/lib/a
 import { prisma } from "@/lib/prisma"
 import {
   appointmentHasChristmasCut,
-  CHRISTMAS_CAMPAIGN_END,
-  CHRISTMAS_CAMPAIGN_KEY,
-  CHRISTMAS_CAMPAIGN_START,
   CHRISTMAS_CUT_GOAL,
-  CHRISTMAS_PAYMENT_METHOD,
+  getChristmasCampaign,
 } from "@/lib/christmas-promotion"
 
 export const dynamic = "force-dynamic"
-
-function getSaoPauloDate() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
-}
 
 export async function GET(request: Request) {
   try {
@@ -22,19 +15,20 @@ export async function GET(request: Request) {
     if (!user) return unauthorizedResponse()
     if (user.role !== "admin") return forbiddenResponse()
 
+    const campaign = getChristmasCampaign()
     const [completed, rewards] = await Promise.all([
       prisma.appointment.findMany({
         where: {
-          date: { gte: CHRISTMAS_CAMPAIGN_START, lte: CHRISTMAS_CAMPAIGN_END },
-          status: "completed",
-          paymentMethod: { not: CHRISTMAS_PAYMENT_METHOD },
+          date: { gte: campaign.startDate, lte: campaign.endDate },
+          status: { in: ["confirmed", "completed"] },
+          paymentMethod: { not: campaign.paymentMethod },
         },
         select: { userId: true, clientName: true, clientEmail: true, services: true },
       }),
       prisma.appointment.findMany({
         where: {
-          date: { gte: CHRISTMAS_CAMPAIGN_START, lte: CHRISTMAS_CAMPAIGN_END },
-          paymentMethod: CHRISTMAS_PAYMENT_METHOD,
+          date: { gte: campaign.startDate, lte: campaign.endDate },
+          paymentMethod: campaign.paymentMethod,
           status: { not: "cancelled" },
         },
         select: {
@@ -87,8 +81,6 @@ export async function GET(request: Request) {
       clients.set(key, client)
     }
 
-    const today = getSaoPauloDate()
-    const active = today >= CHRISTMAS_CAMPAIGN_START && today <= CHRISTMAS_CAMPAIGN_END
     const eligibleClients = Array.from(clients.values())
       // Exibe o participante desde o primeiro corte concluído, antes de liberar o prêmio.
       .filter((client) => client.completedCuts > 0 || client.rewards.length > 0)
@@ -96,17 +88,17 @@ export async function GET(request: Request) {
         ...client,
         earnedRewards: Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL),
         usedRewards: client.rewards.length,
-        availableRewards: active ? Math.max(0, Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL) - client.rewards.length) : 0,
+        availableRewards: campaign.active ? Math.max(0, Math.floor(client.completedCuts / CHRISTMAS_CUT_GOAL) - client.rewards.length) : 0,
       }))
       .sort((a, b) => b.availableRewards - a.availableRewards || b.completedCuts - a.completedCuts)
 
     return NextResponse.json(
       {
-        campaign: CHRISTMAS_CAMPAIGN_KEY,
-        startDate: CHRISTMAS_CAMPAIGN_START,
-        endDate: CHRISTMAS_CAMPAIGN_END,
-        active,
-        startsLater: today < CHRISTMAS_CAMPAIGN_START,
+        campaign: campaign.key,
+        startDate: campaign.startDate,
+        endDate: campaign.endDate,
+        active: campaign.active,
+        startsLater: campaign.startsLater,
         cutGoal: CHRISTMAS_CUT_GOAL,
         eligibleClients,
       },

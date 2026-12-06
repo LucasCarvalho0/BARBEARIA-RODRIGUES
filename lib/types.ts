@@ -18,7 +18,7 @@ export interface Appointment {
   date: string
   time: string
   totalPrice: number
-  paymentMethod: "pix" | "credit" | "debit" | "cash" | "promo_natal_2026"
+  paymentMethod: "pix" | "credit" | "debit" | "cash" | `promo_natal_${number}`
   promotion?: string
   status: "pending" | "confirmed" | "cancelled" | "completed"
   createdAt: string

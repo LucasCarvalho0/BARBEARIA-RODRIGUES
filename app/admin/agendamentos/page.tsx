@@ -17,6 +17,7 @@ import {
   CreditCard,
   Eye,
   Info,
+  CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,11 @@ const paymentLabels: Record<string, string> = {
   cash: "Dinheiro",
   promo_natal_2026: "Corte grátis (Especial de Natal)",
 };
+
+const paymentLabel = (method: string) =>
+  method.startsWith("promo_natal_")
+    ? "Serviço grátis (Especial de Natal)"
+    : paymentLabels[method] || method;
 
 export default function AdminAgendamentosPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -124,6 +130,7 @@ export default function AdminAgendamentosPage() {
       if (detailsApt && detailsApt.id === apt.id) {
         setDetailsApt({ ...detailsApt, status: "confirmed" });
       }
+
       const phone = (apt.clientWhatsapp || "").replace(/\D/g, "");
       const msg = encodeURIComponent(
         `Sua reserva na Barbearia Rodrigues foi confirmada.\nData: ${new Date(apt.date + "T12:00:00").toLocaleDateString("pt-BR")}\nHorário: ${apt.time}\nChegue com 10 minutos de antecedência.`,
@@ -136,6 +143,22 @@ export default function AdminAgendamentosPage() {
     }
   };
 
+  const handleComplete = async (apt: Appointment) => {
+    try {
+      await updateAppointment(apt.id, { status: "completed" });
+      setAppointments((prev) =>
+        prev.map((item) =>
+          item.id === apt.id ? { ...item, status: "completed" } : item,
+        ),
+      );
+      if (detailsApt?.id === apt.id) {
+        setDetailsApt({ ...detailsApt, status: "completed" });
+      }
+      toast.success("Agendamento marcado como concluído.");
+    } catch {
+      toast.error("Não foi possível concluir o agendamento.");
+    }
+  };
   const handleCancel = async () => {
     await updateAppointment(cancelDialog.id, { status: "cancelled" });
     const apt = appointments.find((a) => a.id === cancelDialog.id);
@@ -358,7 +381,7 @@ export default function AdminAgendamentosPage() {
                     Pagamento
                   </span>
                   <p className="font-semibold text-white capitalize">
-                    {paymentLabels[apt.paymentMethod] ||
+                    {paymentLabel(apt.paymentMethod) ||
                       apt.paymentMethod ||
                       "—"}
                   </p>
@@ -373,6 +396,12 @@ export default function AdminAgendamentosPage() {
                     className="flex-1 py-2 text-xs font-extrabold bg-green-500/15 text-green-400 hover:bg-green-500 hover:text-white rounded-xl transition-all flex items-center justify-center gap-1.5 border border-green-500/30"
                   >
                     <MessageCircle className="h-3.5 w-3.5" /> Confirmar
+                  </button>
+                  <button
+                    onClick={() => void handleComplete(apt)}
+                    className="flex-1 py-2 text-xs font-extrabold bg-blue-500/15 text-blue-300 hover:bg-blue-500 hover:text-white rounded-xl transition-all flex items-center justify-center gap-1.5 border border-blue-500/30"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Concluir corte
                   </button>
                   <button
                     onClick={() =>
@@ -517,7 +546,7 @@ export default function AdminAgendamentosPage() {
                     {/* Pagamento */}
                     <td className="px-5 py-4 whitespace-nowrap">
                       <span className="text-xs font-semibold text-[#A5A5A5] capitalize">
-                        {paymentLabels[apt.paymentMethod] ||
+                        {paymentLabel(apt.paymentMethod) ||
                           apt.paymentMethod ||
                           "—"}
                       </span>
@@ -554,6 +583,13 @@ export default function AdminAgendamentosPage() {
                                 title="Confirmar via WhatsApp"
                               >
                                 <MessageCircle className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => void handleComplete(apt)}
+                                className="p-2 bg-blue-500/15 text-blue-300 hover:bg-blue-500 hover:text-white transition-all rounded-xl border border-blue-500/30"
+                                title="Marcar como concluído; contar corte na campanha"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
                               </button>
                               <button
                                 onClick={() =>
@@ -752,7 +788,7 @@ export default function AdminAgendamentosPage() {
                       Modo de Pagamento
                     </span>
                     <p className="font-semibold text-white text-xs capitalize mt-0.5">
-                      {paymentLabels[detailsApt.paymentMethod] ||
+                      {paymentLabel(detailsApt.paymentMethod) ||
                         detailsApt.paymentMethod}
                     </p>
                   </div>
@@ -771,7 +807,7 @@ export default function AdminAgendamentosPage() {
               </div>
 
               {/* Botões de Ação dentro do Modal */}
-              <DialogFooter className="shrink-0 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-3 border-t border-[#242424]">
+              <DialogFooter className="shrink-0 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 pt-3 border-t border-[#242424]">
                 {detailsApt.status !== "cancelled" &&
                   detailsApt.status !== "completed" && (
                     <>
@@ -783,6 +819,13 @@ export default function AdminAgendamentosPage() {
                       >
                         <MessageCircle className="h-4 w-4 mr-1.5" /> Confirmar
                         via WhatsApp
+                      </Button>
+                      <Button
+                        onClick={() => void handleComplete(detailsApt)}
+                        className="w-full min-w-0 h-auto min-h-10 whitespace-normal bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
+                      >
+                        <CheckCircle2 className="h-4 w-4 mr-1.5" /> Marcar como
+                        concluído
                       </Button>
                       <Button
                         onClick={() => {
