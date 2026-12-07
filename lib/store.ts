@@ -433,7 +433,8 @@ export function getSlotsForWorkingDay(day: WorkingDay): string[] {
   let current = new Date(2000, 0, 1, startHour, startMin)
   const end = new Date(2000, 0, 1, endHour, endMin)
 
-  while (current < end) {
+  // O horário de fechamento também pode ser escolhido como início do último atendimento.
+  while (current <= end) {
     const hh = current.getHours().toString().padStart(2, "0")
     const mm = current.getMinutes().toString().padStart(2, "0")
     const time = `${hh}:${mm}`
