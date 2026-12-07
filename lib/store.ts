@@ -477,6 +477,8 @@ export async function getTimeSlotAvailability(date: string): Promise<TimeSlotAva
         isOpen: true,
         start: specialDate.start,
         end: specialDate.end,
+        lunchStart: specialDate.lunchStart,
+        lunchEnd: specialDate.lunchEnd,
         slotDuration: settings.workingHours[dayOfWeek]?.slotDuration || 60,
       }
     } else {

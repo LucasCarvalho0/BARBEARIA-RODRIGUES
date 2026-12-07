@@ -1,7 +1,7 @@
 ﻿"use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Plus, Save, Trash2 } from "lucide-react"
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Plus, Save, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,6 +13,32 @@ import type { BusinessSettings, SpecialDate } from "@/lib/types"
 
 const weekDays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+const isPastDate = (date: Date) => {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return date < today
+}
+const hourOptions = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`)
+
+function HourSelector({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
+  const [expanded, setExpanded] = useState(false)
+
+  return <div className="space-y-1.5">
+    <Label htmlFor={id}>{label}</Label>
+    <button id={id} type="button" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)} className="flex w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm font-medium">
+      <span className="flex items-center gap-2"><Clock className="h-4 w-4 text-muted-foreground" />{value}</span>
+      <span className="text-xs text-muted-foreground">{expanded ? "Fechar opções" : "Escolher horário"}</span>
+    </button>
+    {expanded && <div className="grid max-h-52 grid-cols-4 gap-1.5 overflow-y-auto rounded-lg border bg-background p-2 sm:grid-cols-6">
+      {hourOptions.map((hour) => {
+        const selected = value === hour
+        return <button key={hour} type="button" aria-pressed={selected} onClick={() => { onChange(hour); setExpanded(false) }} className={`flex items-center justify-center gap-1 rounded-md border px-1 py-2 text-xs font-semibold transition-colors ${selected ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-red-500/20 bg-red-500/5 text-red-600 hover:bg-red-500/10 dark:text-red-400"}`}>
+          {selected ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}{hour}
+        </button>
+      })}
+    </div>}
+  </div>
+}
 
 export function SpecialDatesManager() {
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
@@ -122,13 +148,14 @@ export function SpecialDatesManager() {
           {monthCells.map((date, index) => {
             if (!date) return <div key={`empty-${index}`} />
             const key = dateKey(date)
+            const past = isPastDate(date)
             const exception = settings.specialDates.find((item) => item.date === key)
             const weeklyOpen = Boolean(settings.workingHours[date.getDay()]?.isOpen)
             const open = exception ? exception.isOpen : weeklyOpen
             const active = selectedDate === key
-            return <button key={key} type="button" onClick={() => selectDate(date)}
+            return <button key={key} type="button" disabled={past} onClick={() => selectDate(date)}
               aria-label={`${date.toLocaleDateString("pt-BR")}, ${exception ? (open ? "exceção aberta" : "exceção fechada") : (open ? "segue horário semanal aberto" : "segue horário semanal fechado")}`}
-              className={`aspect-square rounded-xl border text-sm font-bold transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : exception ? (open ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300" : "border-red-500/40 bg-red-500/10 text-red-300") : "border-border bg-background hover:border-primary/50"}`}>{date.getDate()}</button>
+              className={`aspect-square rounded-xl border text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${active ? "border-primary bg-primary text-primary-foreground" : exception ? (open ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300" : "border-red-500/40 bg-red-500/10 text-red-300") : "border-border bg-background hover:border-primary/50"}`}>{date.getDate()}</button>
           })}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-muted-foreground">
@@ -149,8 +176,16 @@ export function SpecialDatesManager() {
           <Switch id="exception-open" checked={selected.isOpen} onCheckedChange={(isOpen) => updateSelected({ isOpen })} />
         </div>
         {selected.isOpen && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label htmlFor="exception-start">Abre às</Label><div className="relative"><Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="exception-start" type="time" value={selected.start} onChange={(event) => updateSelected({ start: event.target.value })} className="pl-10" /></div></div>
-          <div className="space-y-1.5"><Label htmlFor="exception-end">Fecha às</Label><div className="relative"><Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="exception-end" type="time" value={selected.end} onChange={(event) => updateSelected({ end: event.target.value })} className="pl-10" /></div></div>
+          <HourSelector id="exception-start" label="Abre às" value={selected.start} onChange={(start) => updateSelected({ start })} />
+          <HourSelector id="exception-end" label="Fecha às" value={selected.end} onChange={(end) => updateSelected({ end })} />
+          <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border p-3">
+            <div><Label htmlFor="exception-lunch" className="font-bold">Pausa para almoço</Label><p className="text-xs text-muted-foreground mt-1">Os horários dentro desse intervalo não aparecerão para agendamento.</p></div>
+            <Switch id="exception-lunch" checked={Boolean(selected.lunchStart && selected.lunchEnd)} onCheckedChange={(enabled) => updateSelected(enabled ? { lunchStart: "12:00", lunchEnd: "13:00" } : { lunchStart: undefined, lunchEnd: undefined })} />
+          </div>
+          {selected.lunchStart && selected.lunchEnd && <>
+            <HourSelector id="exception-lunch-start" label="Início do almoço" value={selected.lunchStart} onChange={(lunchStart) => updateSelected({ lunchStart })} />
+            <HourSelector id="exception-lunch-end" label="Fim do almoço / retorno" value={selected.lunchEnd} onChange={(lunchEnd) => updateSelected({ lunchEnd })} />
+          </>}
         </div>}
         <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={handleDelete} disabled={deleting || saving} className="text-destructive hover:bg-destructive/10 gap-2"><Trash2 className="h-4 w-4" />{deleting ? "Excluindo..." : "Excluir exceção"}</Button>

@@ -66,6 +66,8 @@ export interface SpecialDate {
   isOpen: boolean
   start: string
   end: string
+  lunchStart?: string
+  lunchEnd?: string
 }
 
 export interface PlanTierConfig {
