@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
 import { getBusinessSettings, saveBusinessSettings } from "@/lib/store"
 import type { BusinessSettings, WorkingDay } from "@/lib/types"
+import { PushNotificationSettings } from "@/components/admin/push-notification-settings"
 
 const daysOfWeek = [
     "Domingo",
@@ -124,6 +125,9 @@ export default function AdminConfiguracoesPage() {
             </header>
 
             <div className="flex-1 p-4 md:p-8 custom-scrollbar" suppressHydrationWarning>
+                <div className="max-w-4xl mx-auto mb-8">
+                    <PushNotificationSettings />
+                </div>
                 <div className="max-w-4xl mx-auto space-y-8 pb-12" suppressHydrationWarning>
                     {/* Perfil Section */}
                     <section className="space-y-6" suppressHydrationWarning>

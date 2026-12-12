@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { processPushQueue } from "@/lib/push-queue"
 import { forbiddenResponse, getRequestUser, unauthorizedResponse } from "@/lib/api-auth"
 import {
   appointmentHasChristmasCut,
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const appointment = await prisma.$transaction(async (tx) => {
+    const { appointment, notificationIds } = await prisma.$transaction(async (tx) => {
       if (isChristmasReward) {
         // Serialize reward claims for this client so rapid duplicate requests cannot spend one reward twice.
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${campaign.key}))::text`
@@ -122,7 +123,7 @@ export async function POST(request: Request) {
         if (vipSlotTaken) throw new AppointmentSlotConflict("Este horário está reservado para um plano VIP")
       }
 
-      return tx.appointment.create({
+      const createdAppointment = await tx.appointment.create({
         data: {
           id: typeof body.id === "string" ? body.id : undefined,
           clientName: user.name,
@@ -141,7 +142,46 @@ export async function POST(request: Request) {
           userId: user.id,
         },
       })
+
+      const administrators = await tx.user.findMany({
+        where: { role: "admin" },
+        select: {
+          id: true,
+          pushSubscriptions: { where: { status: "active" }, select: { id: true } },
+        },
+      })
+      const formattedDate = new Date(`${body.date}T00:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" })
+      const serviceNames = services.map((service) => service.name).join(", ")
+      const message = `Cliente: ${createdAppointment.clientName}\nData: ${formattedDate}\nHorário: ${createdAppointment.time}\nServiço: ${serviceNames}`
+      const notifications = await Promise.all(administrators.map((administrator) =>
+        tx.notification.create({
+          data: {
+            adminUserId: administrator.id,
+            appointmentId: createdAppointment.id,
+            title: "Novo agendamento recebido!",
+            message,
+            status: administrator.pushSubscriptions.length ? "pending" : "no_subscriptions",
+            ...(administrator.pushSubscriptions.length ? {
+              deliveries: {
+                create: administrator.pushSubscriptions.map((subscription) => ({ subscriptionId: subscription.id })),
+              },
+            } : {}),
+          },
+          select: { id: true },
+        }),
+      ))
+
+      return { appointment: createdAppointment, notificationIds: notifications.map(({ id }) => id) }
     })
+
+    for (const notificationId of notificationIds) {
+      try {
+        await processPushQueue({ notificationId, limit: 5 })
+      } catch (error) {
+        console.error("[web-push] Envio imediato falhou; a entrega continua na fila", { notificationId, error })
+      }
+    }
+
     return NextResponse.json(appointment, { status: 201 })
   } catch (error: any) {
     if (error instanceof AppointmentSlotConflict) {

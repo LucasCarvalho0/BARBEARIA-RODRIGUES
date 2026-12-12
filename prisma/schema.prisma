@@ -17,7 +17,7 @@ model Service {
   name        String
   description String  @default("")
   price       Float
-  duration    Int     // em minutos
+  duration    Int // em minutos
   icon        String  @default("content_cut")
   active      Boolean @default(true)
 
@@ -39,10 +39,12 @@ model User {
   password      String   @default("")
   role          String   @default("client") // "client" | "admin"
 
-  appointments Appointment[]
-  vipPlans     VipPlan[]
-  sessions     Session[]
-  accounts     Account[]
+  appointments      Appointment[]
+  vipPlans          VipPlan[]
+  sessions          Session[]
+  accounts          Account[]
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
 
   @@map("users")
 }
@@ -95,21 +97,22 @@ model Verification {
 // APPOINTMENTS
 // ───────────────────────────────────────────────
 model Appointment {
-  id              String   @id @default(cuid())
-  clientName      String
-  clientEmail     String
-  clientWhatsapp  String
-  barber          String   @default("")
-  services        Json     // Service[]
-  date            String   // YYYY-MM-DD
-  time            String   // HH:mm
-  totalPrice      Float
-  paymentMethod   String   // "pix" | "credit" | "debit" | "cash"
-  status          String   @default("pending") // "pending" | "confirmed" | "cancelled" | "completed"
-  createdAt       String
+  id             String @id @default(cuid())
+  clientName     String
+  clientEmail    String
+  clientWhatsapp String
+  barber         String @default("")
+  services       Json // Service[]
+  date           String // YYYY-MM-DD
+  time           String // HH:mm
+  totalPrice     Float
+  paymentMethod  String // "pix" | "credit" | "debit" | "cash"
+  status         String @default("pending") // "pending" | "confirmed" | "cancelled" | "completed"
+  createdAt      String
 
-  userId  String?
-  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId        String?
+  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  notifications Notification[]
 
   @@map("appointments")
 }
@@ -118,24 +121,24 @@ model Appointment {
 // VIP PLANS
 // ───────────────────────────────────────────────
 model VipPlan {
-  id               String  @id @default(cuid())
-  clientName       String
-  clientEmail      String
-  clientWhatsapp   String
-  month            String
-  year             Int
-  fixedTime        String
-  price            Float
-  status           String  @default("pending") // "pending" | "active" | "expired" | "cancelled"
-  createdAt        String
-  planType         String? // "simples" | "completo"
-  usedCuts         Int?
-  usedBarba        Int?
-  usedPigmentacao  Int?
-  selectedSaturdays Json?  // string[]
+  id                String  @id @default(cuid())
+  clientName        String
+  clientEmail       String
+  clientWhatsapp    String
+  month             String
+  year              Int
+  fixedTime         String
+  price             Float
+  status            String  @default("pending") // "pending" | "active" | "expired" | "cancelled"
+  createdAt         String
+  planType          String? // "simples" | "completo"
+  usedCuts          Int?
+  usedBarba         Int?
+  usedPigmentacao   Int?
+  selectedSaturdays Json? // string[]
 
-  userId  String?
-  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("vip_plans")
 }
@@ -144,8 +147,66 @@ model VipPlan {
 // SETTINGS (chave-valor genérico em JSON)
 // ───────────────────────────────────────────────
 model Setting {
-  id   String @id  // ex: "business_settings", "blocked_dates"
+  id   String @id // ex: "business_settings", "blocked_dates"
   data Json
 
   @@map("settings")
+}
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  adminUserId String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  status      String   @default("active") // "active" | "inactive" | "expired"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  adminUser  User                   @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@index([adminUserId, status])
+  @@map("push_subscriptions")
+}
+
+model Notification {
+  id            String    @id @default(cuid())
+  adminUserId   String
+  appointmentId String?
+  title         String
+  message       String
+  status        String    @default("pending") // "pending" | "sent" | "partial" | "failed" | "no_subscriptions"
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  adminUser   User                   @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  appointment Appointment?           @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  deliveries  NotificationDelivery[]
+
+  @@unique([adminUserId, appointmentId])
+  @@index([adminUserId, createdAt])
+  @@index([status, createdAt])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id             String    @id @default(cuid())
+  notificationId String
+  subscriptionId String?
+  status         String    @default("pending") // "pending" | "sending" | "sent" | "failed"
+  attemptCount   Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  lockedAt       DateTime?
+  sentAt         DateTime?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  notification Notification      @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  subscription PushSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([notificationId, subscriptionId])
+  @@index([status, nextAttemptAt])
+  @@map("notification_deliveries")
 }

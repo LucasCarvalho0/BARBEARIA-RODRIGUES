@@ -38,8 +38,7 @@ export const viewport: Viewport = {
   themeColor: "#FFD500",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  viewportFit: "cover",
 }
 
 export default function RootLayout({
@@ -67,14 +66,23 @@ export default function RootLayout({
         <Script id="register-sw" strategy="afterInteractive">
           {`
             if ('serviceWorker' in navigator) {
-              window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(registration) {
-                  registration.update();
-                });
+              function registerServiceWorker() {
                 navigator.serviceWorker.addEventListener('controllerchange', function() {
                   window.location.reload();
                 }, { once: true });
-              });
+
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(registration) {
+                  registration.update();
+                }).catch(function(error) {
+                  console.error('Falha ao registrar o service worker:', error);
+                });
+              }
+
+              if (document.readyState === 'complete') {
+                registerServiceWorker();
+              } else {
+                window.addEventListener('load', registerServiceWorker, { once: true });
+              }
             }
           `}
         </Script>

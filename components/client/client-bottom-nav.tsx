@@ -17,7 +17,7 @@ export function ClientBottomNav() {
   return (
     <nav
       aria-label="Navegação principal do cliente"
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md z-50 md:hidden"
+      className="fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md z-50 md:hidden"
     >
       <div className="bg-[#111111]/95 backdrop-blur-xl border border-[#242424] rounded-2xl p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.8)] flex items-center justify-between gap-1">
         {navItems.map((item) => {

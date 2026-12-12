@@ -128,7 +128,7 @@ export function PWAInstallPrompt() {
   if (!showPrompt) return null
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 animate-in fade-in slide-in-from-bottom-5 duration-500">
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-50 animate-in fade-in slide-in-from-bottom-5 duration-500">
       <section
         role="dialog"
         aria-modal="true"

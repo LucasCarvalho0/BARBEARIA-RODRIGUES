@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbearia-rodrigues-v10';
+const CACHE_NAME = 'barbearia-rodrigues-v11';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
@@ -57,4 +57,46 @@ self.addEventListener('fetch', (event) => {
       });
     })
   );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+
+  const title = typeof payload.title === 'string' ? payload.title : 'Barbearia Rodrigues';
+  const url = typeof payload.url === 'string' ? payload.url : '/admin/agendamentos';
+  const safeUrl = new URL(url, self.location.origin);
+  const options = {
+    body: typeof payload.body === 'string' ? payload.body : 'Há um novo aviso no painel administrativo.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: typeof payload.notificationId === 'string' ? payload.notificationId : 'barbearia-notification',
+    renotify: false,
+    data: { url: safeUrl.origin === self.location.origin ? safeUrl.pathname + safeUrl.search : '/admin/agendamentos' },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const requestedUrl = event.notification.data && typeof event.notification.data.url === 'string'
+    ? event.notification.data.url
+    : '/admin/agendamentos';
+  const target = new URL(requestedUrl, self.location.origin);
+  const targetUrl = target.origin === self.location.origin ? target.href : new URL('/admin/agendamentos', self.location.origin).href;
+
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      const navigated = await client.navigate(targetUrl);
+      return (navigated || client).focus();
+    }
+    return self.clients.openWindow(targetUrl);
+  })());
 });

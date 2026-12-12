@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Menu, Scissors } from "lucide-react"
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
+import { NotificationBell } from "@/components/admin/notification-bell"
 import { setCurrentUser } from "@/lib/store"
 import { useSession } from "@/lib/auth-client"
 
@@ -53,14 +54,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
           <span className="font-extrabold text-sm tracking-tight">Barbearia Rodrigues</span>
         </div>
-        <button
-          onClick={() => setSidebarOpen(true)}
-          className="p-2 bg-[#111111] border border-[#242424] hover:border-[#FFD500] rounded-xl transition-colors"
-          aria-label="Abrir menu"
-        >
-          <Menu className="h-5 w-5 text-[#FFD500]" />
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell />
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="p-2 bg-[#111111] border border-[#242424] hover:border-[#FFD500] rounded-xl transition-colors"
+            aria-label="Abrir menu"
+          >
+            <Menu className="h-5 w-5 text-[#FFD500]" />
+          </button>
+        </div>
       </header>
+
+      <div className="fixed right-6 top-4 z-50 hidden lg:block">
+        <NotificationBell />
+      </div>
 
       <main className="flex-1 flex flex-col lg:ml-64 min-w-0" suppressHydrationWarning={true}>
         <div className="flex-1 flex flex-col" suppressHydrationWarning={true}>
