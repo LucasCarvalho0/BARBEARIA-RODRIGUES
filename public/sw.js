@@ -1,10 +1,11 @@
-const CACHE_NAME = 'barbearia-rodrigues-v14';
+const CACHE_NAME = 'barbearia-rodrigues-v15';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
   '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
+  '/notification-badge.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -72,8 +73,7 @@ self.addEventListener('push', (event) => {
   const safeUrl = new URL(url, self.location.origin);
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'Há um novo aviso no painel administrativo.',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    badge: '/notification-badge.svg',
     tag: typeof payload.notificationId === 'string' ? payload.notificationId : 'barbearia-notification',
     renotify: false,
     requireInteraction: true,

@@ -65,8 +65,7 @@ async function sendOne(id: string, push: ReturnType<typeof configureWebPush>) {
   const payload = JSON.stringify({
     title: delivery.notification.title,
     body: delivery.notification.message,
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    badge: "/notification-badge.svg",
     url: "/admin/agendamentos",
     notificationId: delivery.notification.id,
   })
