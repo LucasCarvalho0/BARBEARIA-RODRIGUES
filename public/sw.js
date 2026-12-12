@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbearia-rodrigues-v11';
+const CACHE_NAME = 'barbearia-rodrigues-v12';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
@@ -76,6 +76,7 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192.png',
     tag: typeof payload.notificationId === 'string' ? payload.notificationId : 'barbearia-notification',
     renotify: false,
+    requireInteraction: true,
     data: { url: safeUrl.origin === self.location.origin ? safeUrl.pathname + safeUrl.search : '/admin/agendamentos' },
   };
 
