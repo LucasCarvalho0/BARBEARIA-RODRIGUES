@@ -30,12 +30,6 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
         purpose: "maskable",
       },
-      {
-        src: "/notification-badge.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-        purpose: "monochrome",
-      },
     ],
   }
 }

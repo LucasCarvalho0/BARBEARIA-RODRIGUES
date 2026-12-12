@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbearia-rodrigues-v13';
+const CACHE_NAME = 'barbearia-rodrigues-v14';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
@@ -73,7 +73,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'Há um novo aviso no painel administrativo.',
     icon: '/icon-192.png',
-    badge: '/notification-badge.svg',
+    badge: '/icon-192.png',
     tag: typeof payload.notificationId === 'string' ? payload.notificationId : 'barbearia-notification',
     renotify: false,
     requireInteraction: true,
