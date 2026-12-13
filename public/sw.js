@@ -1,9 +1,9 @@
-const CACHE_NAME = 'barbearia-rodrigues-v17';
+const CACHE_NAME = 'barbearia-rodrigues-v18';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',
-  '/icon-192.png',
   '/icon-512.png',
+  '/icon-192.png',
   '/apple-touch-icon.png',
   '/notification-badge.png',
   '/notification-badge.svg',
@@ -74,7 +74,9 @@ self.addEventListener('push', (event) => {
   const safeUrl = new URL(url, self.location.origin);
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'Há um novo aviso no painel administrativo.',
-    icon: typeof payload.icon === 'string' ? payload.icon : '/icon-192.png',
+    // Resolve against the app origin so Android/Chrome always fetches the
+    // installed app's brand icon instead of falling back to a letter avatar.
+    icon: new URL('/icon-512.png', self.location.origin).href,
     badge: '/notification-badge.png',
     tag: typeof payload.notificationId === 'string' ? payload.notificationId : 'barbearia-notification',
     renotify: false,

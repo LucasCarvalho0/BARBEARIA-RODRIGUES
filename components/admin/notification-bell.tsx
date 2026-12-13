@@ -95,7 +95,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <section className="absolute right-0 top-12 z-[60] w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#242424] bg-[#0B0B0B] text-white shadow-2xl">
+        <section className="fixed inset-x-3 top-[4.5rem] z-[60] w-auto overflow-hidden rounded-2xl border border-[#242424] bg-[#0B0B0B] text-white shadow-2xl lg:absolute lg:inset-x-auto lg:right-0 lg:top-12 lg:w-[min(24rem,calc(100vw-2rem))]">
           <header className="flex items-center justify-between border-b border-[#242424] px-4 py-3">
             <div>
               <h2 className="text-sm font-extrabold">Notificações</h2>
@@ -105,7 +105,7 @@ export function NotificationBell() {
               <Check className="h-3.5 w-3.5" /> Lidas
             </button>
           </header>
-          <div className="max-h-[min(65vh,28rem)] overflow-y-auto">
+          <div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto lg:max-h-[min(65vh,28rem)]">
             {loading ? (
               <div className="flex items-center justify-center gap-2 p-8 text-xs text-[#A5A5A5]"><LoaderCircle className="h-4 w-4 animate-spin" />Carregando</div>
             ) : notifications.length === 0 ? (
