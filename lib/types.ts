@@ -57,6 +57,7 @@ export interface WorkingDay {
   lunchStart?: string
   lunchEnd?: string
   slotDuration: number
+  slotMinutes?: number[]
 }
 
 export interface SpecialDate {

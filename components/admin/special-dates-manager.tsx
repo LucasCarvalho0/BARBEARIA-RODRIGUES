@@ -180,7 +180,7 @@ export function SpecialDatesManager() {
           <HourSelector id="exception-end" label="Fecha às" value={selected.end} onChange={(end) => updateSelected({ end })} />
           <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border p-3">
             <div><Label htmlFor="exception-lunch" className="font-bold">Pausa para almoço</Label><p className="text-xs text-muted-foreground mt-1">Os horários dentro desse intervalo não aparecerão para agendamento.</p></div>
-            <Switch id="exception-lunch" checked={Boolean(selected.lunchStart && selected.lunchEnd)} onCheckedChange={(enabled) => updateSelected(enabled ? { lunchStart: "12:00", lunchEnd: "13:00" } : { lunchStart: undefined, lunchEnd: undefined })} />
+            <Switch id="exception-lunch" checked={Boolean(selected.lunchStart && selected.lunchEnd)} onCheckedChange={(enabled) => updateSelected(enabled ? { lunchStart: "12:00", lunchEnd: "13:00" } : { lunchStart: "", lunchEnd: "" })} />
           </div>
           {selected.lunchStart && selected.lunchEnd && <>
             <HourSelector id="exception-lunch-start" label="Início do almoço" value={selected.lunchStart} onChange={(lunchStart) => updateSelected({ lunchStart })} />

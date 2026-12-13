@@ -48,6 +48,7 @@ import {
   getChristmasPromotionProgress,
 } from "@/lib/store"
 import { getChristmasCampaign } from "@/lib/christmas-promotion"
+import { getCurrentBusinessDateTime } from "@/lib/scheduling"
 import { getServiceImage } from "@/lib/service-images"
 import { generateId } from "@/lib/utils"
 import type { Service, User, BusinessSettings } from "@/lib/types"
@@ -69,22 +70,20 @@ function isDateOpenForBusiness(
   settings: BusinessSettings,
   blockedDates: string[]
 ): boolean {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  if (date < today) return false
-
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, "0")
   const d = String(date.getDate()).padStart(2, "0")
   const dateStr = `${y}-${m}-${d}`
+  const current = getCurrentBusinessDateTime()
+  if (dateStr < current.date) return false
 
   if (blockedDates.includes(dateStr)) return false
 
   const special = settings.specialDates?.find((sd) => sd.date === dateStr)
-  if (special) return special.isOpen
+  if (special) return special.isOpen && (dateStr !== current.date || current.time < special.end)
 
   const dayConfig = settings.workingHours?.[date.getDay()]
-  return Boolean(dayConfig?.isOpen)
+  return Boolean(dayConfig?.isOpen && (dateStr !== current.date || current.time < dayConfig.end))
 }
 
 function BookingContent() {
@@ -172,8 +171,7 @@ function BookingContent() {
     const d = String(date.getDate()).padStart(2, "0")
     const dateStr = `${y}-${m}-${d}`
     try {
-      const appointmentDuration = selectedServices.reduce((total, service) => total + service.duration, 0)
-      const availability = await getTimeSlotAvailability(dateStr, appointmentDuration || undefined)
+      const availability = await getTimeSlotAvailability(dateStr)
       setAllSlots(availability.allSlots)
       setBookedSlots(availability.bookedSlots)
       setSlotLoadError(false)
@@ -193,7 +191,7 @@ function BookingContent() {
     } finally {
       if (!silent) setLoadingSlots(false)
     }
-  }, [selectedServices])
+  }, [])
 
   useEffect(() => {
     if (!selectedDate) return

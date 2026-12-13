@@ -9,24 +9,27 @@ function toMinutes(value: string): number | null {
   return hour * 60 + minute
 }
 
-export function getWorkingDaySlots(day: WorkingDay, appointmentDuration = day.slotDuration || 40): string[] {
+export function getWorkingDaySlots(day: WorkingDay): string[] {
   if (!day.isOpen) return []
 
   const start = toMinutes(day.start)
   const end = toMinutes(day.end)
-  const interval = Number(day.slotDuration) || 40
-  const duration = Number(appointmentDuration)
-  if (start === null || end === null || start >= end || interval <= 0 || duration <= 0) return []
+  if (start === null || end === null || start > end) return []
 
   const lunchStart = day.lunchStart ? toMinutes(day.lunchStart) : null
   const lunchEnd = day.lunchEnd ? toMinutes(day.lunchEnd) : null
   const hasLunch = lunchStart !== null && lunchEnd !== null && lunchStart < lunchEnd
+  const slotMinutes = [...new Set((day.slotMinutes?.length ? day.slotMinutes : [0, 40])
+    .filter((minute) => Number.isInteger(minute) && minute >= 0 && minute < 60))].sort((a, b) => a - b)
   const slots: string[] = []
 
-  for (let slotStart = start; slotStart + duration <= end; slotStart += interval) {
-    const slotEnd = slotStart + duration
-    if (hasLunch && slotStart < lunchEnd! && slotEnd > lunchStart!) continue
-    slots.push(`${String(Math.floor(slotStart / 60)).padStart(2, "0")}:${String(slotStart % 60).padStart(2, "0")}`)
+  for (let hour = Math.floor(start / 60); hour * 60 <= end; hour++) {
+    for (const minute of slotMinutes) {
+      const slotStart = hour * 60 + minute
+      if (slotStart < start || slotStart > end) continue
+      if (hasLunch && slotStart >= lunchStart! && slotStart < lunchEnd!) continue
+      slots.push(`${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`)
+    }
   }
 
   return slots
@@ -40,5 +43,23 @@ export function getDefaultWorkingDay(dayOfWeek: number): WorkingDay {
     lunchStart: "12:00",
     lunchEnd: "13:00",
     slotDuration: 40,
+    slotMinutes: [0, 40],
+  }
+}
+
+export function getCurrentBusinessDateTime() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date())
+  const value = (type: string) => parts.find((part) => part.type === type)?.value || "00"
+  return {
+    date: `${value("year")}-${value("month")}-${value("day")}`,
+    time: `${value("hour")}:${value("minute")}`,
   }
 }

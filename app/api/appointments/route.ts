@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
 import { processPushQueue } from "@/lib/push-queue"
-import { getDefaultWorkingDay, getWorkingDaySlots } from "@/lib/scheduling"
+import { getCurrentBusinessDateTime, getDefaultWorkingDay, getWorkingDaySlots } from "@/lib/scheduling"
 import type { SpecialDate, WorkingDay } from "@/lib/types"
 import { forbiddenResponse, getRequestUser, unauthorizedResponse } from "@/lib/api-auth"
 import {
@@ -87,8 +87,9 @@ export async function POST(request: Request) {
         ? { ...weeklyHours, isOpen: specialDate.isOpen, start: specialDate.start, end: specialDate.end, lunchStart: specialDate.lunchStart, lunchEnd: specialDate.lunchEnd }
         : weeklyHours
       const blockedDates = Array.isArray(blockedDatesRecord?.data) ? blockedDatesRecord.data : []
-      const appointmentDuration = services.reduce((total, service) => total + service.duration, 0)
-      if (blockedDates.includes(body.date) || !configuredDay.isOpen || !getWorkingDaySlots(configuredDay, appointmentDuration).includes(body.time)) {
+      const current = getCurrentBusinessDateTime()
+      const isPastDateOrTime = body.date < current.date || (body.date === current.date && body.time <= current.time)
+      if (blockedDates.includes(body.date) || isPastDateOrTime || !configuredDay.isOpen || !getWorkingDaySlots(configuredDay).includes(body.time)) {
         throw new AppointmentSlotConflict("Esse horário está fora do expediente ou já passou do fechamento")
       }
 

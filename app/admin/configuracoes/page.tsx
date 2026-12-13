@@ -39,7 +39,7 @@ export default function AdminConfiguracoesPage() {
         if (!settings) return
         const hasInvalidHours = Object.values(settings.workingHours).some((day) => {
             if (!day.isOpen) return false
-            if (day.start >= day.end || !day.slotDuration || day.slotDuration < 5) return true
+            if (day.start >= day.end || !day.slotMinutes?.length) return true
             if (day.lunchStart && day.lunchEnd) {
                 return !(day.start < day.lunchStart && day.lunchStart < day.lunchEnd && day.lunchEnd < day.end)
             }
@@ -407,7 +407,7 @@ export default function AdminConfiguracoesPage() {
                             <Clock className="h-5 w-5 text-primary" />
                             <h3 className="text-lg font-bold uppercase tracking-wider text-primary/80">Horários de Funcionamento</h3>
                         </div>
-                        <p className="text-sm text-muted-foreground">Configure cada dia da semana. O cliente verá os horários no intervalo escolhido; o almoço fica bloqueado e nenhum início de atendimento ultrapassa o fechamento.</p>
+                        <p className="text-sm text-muted-foreground">Configure os horários de cada dia. Marque os minutos :00 e :40 para gerar, por exemplo, 9:00, 9:40, 10:00 e 10:40. O almoço e o fechamento bloqueiam horários incompatíveis.</p>
 
                         <div className="bg-card border border-primary/10 rounded-2xl overflow-hidden shadow-sm" suppressHydrationWarning>
                             <div className="divide-y divide-primary/5">
@@ -435,15 +435,19 @@ export default function AdminConfiguracoesPage() {
                                                         <Label className="text-xs text-muted-foreground">Fecha às</Label>
                                                         <Input type="time" value={dayConfig.end} onChange={(e) => updateWorkingDay(idx, { end: e.target.value })} className="bg-background border-primary/10 h-9 text-xs" />
                                                     </div>
-                                                    <div className="space-y-1">
-                                                        <Label className="text-xs text-muted-foreground">Intervalo entre horários</Label>
-                                                        <select value={dayConfig.slotDuration || 40} onChange={(e) => updateWorkingDay(idx, { slotDuration: Number(e.target.value) })} className="h-9 w-full rounded-md border border-primary/10 bg-background px-3 text-xs">
-                                                            {[15, 20, 30, 40, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutos</option>)}
-                                                        </select>
+                                                    <div className="col-span-2 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-primary/10 bg-background/50 px-3 py-2 sm:col-span-2">
+                                                        <span className="text-xs font-semibold">Horários dentro de cada hora</span>
+                                                        {[0, 40].map((minute) => {
+                                                            const selectedMinutes = dayConfig.slotMinutes || [0, 40]
+                                                            return <label key={minute} className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                                <Switch checked={selectedMinutes.includes(minute)} onCheckedChange={(enabled) => updateWorkingDay(idx, { slotMinutes: enabled ? [...new Set([...selectedMinutes, minute])].sort((a, b) => a - b) : selectedMinutes.filter((value) => value !== minute) })} aria-label={`Incluir horários aos ${String(minute).padStart(2, "0")} minutos em ${dayName}`} />
+                                                                :{String(minute).padStart(2, "0")}
+                                                            </label>
+                                                        })}
                                                     </div>
-                                                    <div className="col-span-2 flex items-center justify-between gap-3 rounded-lg border border-primary/10 bg-background/50 px-3 py-2 sm:col-span-1 sm:flex-col sm:items-start sm:justify-center">
+                                                    <div className="col-span-2 flex items-center justify-between gap-3 rounded-lg border border-primary/10 bg-background/50 px-3 py-2 sm:col-span-2">
                                                         <span className="text-xs font-semibold">Pausa para almoço</span>
-                                                        <Switch checked={Boolean(dayConfig.lunchStart && dayConfig.lunchEnd)} onCheckedChange={(enabled) => updateWorkingDay(idx, enabled ? { lunchStart: dayConfig.lunchStart || "12:00", lunchEnd: dayConfig.lunchEnd || "13:00" } : { lunchStart: undefined, lunchEnd: undefined })} aria-label={`Ativar almoço em ${dayName}`} />
+                                                        <Switch checked={Boolean(dayConfig.lunchStart && dayConfig.lunchEnd)} onCheckedChange={(enabled) => updateWorkingDay(idx, enabled ? { lunchStart: dayConfig.lunchStart || "12:00", lunchEnd: dayConfig.lunchEnd || "13:00" } : { lunchStart: "", lunchEnd: "" })} aria-label={`Ativar almoço em ${dayName}`} />
                                                     </div>
                                                     {dayConfig.lunchStart && dayConfig.lunchEnd && <>
                                                         <div className="space-y-1">

@@ -12,7 +12,7 @@ import type {
   BusinessSettings,
   WorkingDay,
 } from "./types"
-import { getWorkingDaySlots } from "./scheduling"
+import { getCurrentBusinessDateTime, getWorkingDaySlots } from "./scheduling"
 
 // ─── Chaves localStorage ───────────────────────────────────────────────────
 const USER_KEY = "br_user"
@@ -31,13 +31,13 @@ export const defaultSettings: BusinessSettings = {
   vipPrice: 130,
   pixKey: "barbeariarodrigues2026@gmail.com",
   workingHours: {
-    0: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
-    1: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
-    2: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
-    3: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
-    4: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
-    5: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
-    6: { isOpen: true,  start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    0: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
+    1: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
+    2: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
+    3: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
+    4: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
+    5: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
+    6: { isOpen: true,  start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40, slotMinutes: [0, 40] },
   },
   specialDates: [],
   planTiers: {
@@ -348,6 +348,7 @@ export async function getBusinessSettings(): Promise<BusinessSettings> {
           ...defaultSettings.workingHours[i],
           ...settings.workingHours[i],
           slotDuration: settings.workingHours[i].slotDuration || defaultSettings.workingHours[i].slotDuration,
+          slotMinutes: settings.workingHours[i].slotMinutes?.length ? settings.workingHours[i].slotMinutes : [0, 40],
         }
       }
     }
@@ -440,7 +441,7 @@ export interface TimeSlotAvailability {
   bookedSlots: string[]
 }
 
-export async function getTimeSlotAvailability(date: string, appointmentDuration?: number): Promise<TimeSlotAvailability> {
+export async function getTimeSlotAvailability(date: string): Promise<TimeSlotAvailability> {
   const [availability, settings] = await Promise.all([
     apiFetch<{ bookedSlots: string[] }>(
       `/api/appointments/availability?date=${encodeURIComponent(date)}`,
@@ -463,6 +464,7 @@ export async function getTimeSlotAvailability(date: string, appointmentDuration?
         lunchStart: specialDate.lunchStart,
         lunchEnd: specialDate.lunchEnd,
         slotDuration: settings.workingHours[dayOfWeek]?.slotDuration || 40,
+        slotMinutes: settings.workingHours[dayOfWeek]?.slotMinutes || [0, 40],
       }
     } else {
       return { allSlots: [], availableSlots: [], bookedSlots: [] }
@@ -475,7 +477,9 @@ export async function getTimeSlotAvailability(date: string, appointmentDuration?
 
   if (!hours) return { allSlots: [], availableSlots: [], bookedSlots: [] }
 
-  const allSlots = getSlotsForWorkingDay(hours, appointmentDuration)
+  const current = getCurrentBusinessDateTime()
+  const scheduledSlots = getSlotsForWorkingDay(hours)
+  const allSlots = date === current.date ? scheduledSlots.filter((slot) => slot > current.time) : scheduledSlots
   const occupied = new Set(availability.bookedSlots)
 
   const bookedSlots = allSlots.filter((slot) => occupied.has(slot))
