@@ -37,6 +37,18 @@ export default function AdminConfiguracoesPage() {
 
     const handleSave = async () => {
         if (!settings) return
+        const hasInvalidHours = Object.values(settings.workingHours).some((day) => {
+            if (!day.isOpen) return false
+            if (day.start >= day.end || !day.slotDuration || day.slotDuration < 5) return true
+            if (day.lunchStart && day.lunchEnd) {
+                return !(day.start < day.lunchStart && day.lunchStart < day.lunchEnd && day.lunchEnd < day.end)
+            }
+            return false
+        })
+        if (hasInvalidHours) {
+            toast.error("Confira os horários: a abertura deve ser antes do fechamento e o almoço precisa ficar dentro do expediente.")
+            return
+        }
         setIsSaving(true)
         try {
             await saveBusinessSettings(settings)
@@ -395,6 +407,7 @@ export default function AdminConfiguracoesPage() {
                             <Clock className="h-5 w-5 text-primary" />
                             <h3 className="text-lg font-bold uppercase tracking-wider text-primary/80">Horários de Funcionamento</h3>
                         </div>
+                        <p className="text-sm text-muted-foreground">Configure cada dia da semana. O cliente verá os horários no intervalo escolhido; o almoço fica bloqueado e nenhum início de atendimento ultrapassa o fechamento.</p>
 
                         <div className="bg-card border border-primary/10 rounded-2xl overflow-hidden shadow-sm" suppressHydrationWarning>
                             <div className="divide-y divide-primary/5">
@@ -413,20 +426,35 @@ export default function AdminConfiguracoesPage() {
                                             </div>
 
                                             {dayConfig.isOpen ? (
-                                                <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
-                                                    <Input
-                                                        type="time"
-                                                        value={dayConfig.start}
-                                                        onChange={(e) => updateWorkingDay(idx, { start: e.target.value })}
-                                                        className="bg-background border-primary/10 h-9 w-32 text-xs"
-                                                    />
-                                                    <span className="text-muted-foreground text-xs font-bold uppercase">até</span>
-                                                    <Input
-                                                        type="time"
-                                                        value={dayConfig.end}
-                                                        onChange={(e) => updateWorkingDay(idx, { end: e.target.value })}
-                                                        className="bg-background border-primary/10 h-9 w-32 text-xs"
-                                                    />
+                                                <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 animate-in fade-in slide-in-from-left-2 duration-300">
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">Abre às</Label>
+                                                        <Input type="time" value={dayConfig.start} onChange={(e) => updateWorkingDay(idx, { start: e.target.value })} className="bg-background border-primary/10 h-9 text-xs" />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">Fecha às</Label>
+                                                        <Input type="time" value={dayConfig.end} onChange={(e) => updateWorkingDay(idx, { end: e.target.value })} className="bg-background border-primary/10 h-9 text-xs" />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">Intervalo entre horários</Label>
+                                                        <select value={dayConfig.slotDuration || 40} onChange={(e) => updateWorkingDay(idx, { slotDuration: Number(e.target.value) })} className="h-9 w-full rounded-md border border-primary/10 bg-background px-3 text-xs">
+                                                            {[15, 20, 30, 40, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutos</option>)}
+                                                        </select>
+                                                    </div>
+                                                    <div className="col-span-2 flex items-center justify-between gap-3 rounded-lg border border-primary/10 bg-background/50 px-3 py-2 sm:col-span-1 sm:flex-col sm:items-start sm:justify-center">
+                                                        <span className="text-xs font-semibold">Pausa para almoço</span>
+                                                        <Switch checked={Boolean(dayConfig.lunchStart && dayConfig.lunchEnd)} onCheckedChange={(enabled) => updateWorkingDay(idx, enabled ? { lunchStart: dayConfig.lunchStart || "12:00", lunchEnd: dayConfig.lunchEnd || "13:00" } : { lunchStart: undefined, lunchEnd: undefined })} aria-label={`Ativar almoço em ${dayName}`} />
+                                                    </div>
+                                                    {dayConfig.lunchStart && dayConfig.lunchEnd && <>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs text-muted-foreground">Início do almoço</Label>
+                                                            <Input type="time" value={dayConfig.lunchStart} onChange={(e) => updateWorkingDay(idx, { lunchStart: e.target.value })} className="bg-background border-primary/10 h-9 text-xs" />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs text-muted-foreground">Retorno do almoço</Label>
+                                                            <Input type="time" value={dayConfig.lunchEnd} onChange={(e) => updateWorkingDay(idx, { lunchEnd: e.target.value })} className="bg-background border-primary/10 h-9 text-xs" />
+                                                        </div>
+                                                    </>}
                                                 </div>
                                             ) : (
                                                 <span className="text-xs text-muted-foreground font-medium uppercase tracking-tighter">Estabelecimento Fechado</span>

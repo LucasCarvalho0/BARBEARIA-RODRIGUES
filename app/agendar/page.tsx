@@ -172,11 +172,12 @@ function BookingContent() {
     const d = String(date.getDate()).padStart(2, "0")
     const dateStr = `${y}-${m}-${d}`
     try {
-      const availability = await getTimeSlotAvailability(dateStr)
+      const appointmentDuration = selectedServices.reduce((total, service) => total + service.duration, 0)
+      const availability = await getTimeSlotAvailability(dateStr, appointmentDuration || undefined)
       setAllSlots(availability.allSlots)
       setBookedSlots(availability.bookedSlots)
       setSlotLoadError(false)
-      setSelectedTime((current) => availability.bookedSlots.includes(current) ? "" : current)
+      setSelectedTime((current) => current && !availability.availableSlots.includes(current) ? "" : current)
 
       if (!silent) {
         if (availability.allSlots.some((time) => Number(time.split(":")[0]) < 12)) setSelectedPeriod("Manhã")
@@ -192,7 +193,7 @@ function BookingContent() {
     } finally {
       if (!silent) setLoadingSlots(false)
     }
-  }, [])
+  }, [selectedServices])
 
   useEffect(() => {
     if (!selectedDate) return

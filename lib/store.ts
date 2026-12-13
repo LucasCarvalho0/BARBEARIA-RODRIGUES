@@ -12,6 +12,7 @@ import type {
   BusinessSettings,
   WorkingDay,
 } from "./types"
+import { getWorkingDaySlots } from "./scheduling"
 
 // ─── Chaves localStorage ───────────────────────────────────────────────────
 const USER_KEY = "br_user"
@@ -30,13 +31,13 @@ export const defaultSettings: BusinessSettings = {
   vipPrice: 130,
   pixKey: "barbeariarodrigues2026@gmail.com",
   workingHours: {
-    0: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
-    1: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
-    2: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
-    3: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
-    4: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
-    5: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
-    6: { isOpen: true,  start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 60 },
+    0: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    1: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    2: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    3: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    4: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    5: { isOpen: false, start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
+    6: { isOpen: true,  start: "09:00", end: "17:00", lunchStart: "12:00", lunchEnd: "13:00", slotDuration: 40 },
   },
   specialDates: [],
   planTiers: {
@@ -342,6 +343,12 @@ export async function getBusinessSettings(): Promise<BusinessSettings> {
     for (let i = 0; i <= 6; i++) {
       if (!settings.workingHours[i]) {
         settings.workingHours[i] = { ...defaultSettings.workingHours[i] }
+      } else {
+        settings.workingHours[i] = {
+          ...defaultSettings.workingHours[i],
+          ...settings.workingHours[i],
+          slotDuration: settings.workingHours[i].slotDuration || defaultSettings.workingHours[i].slotDuration,
+        }
       }
     }
     return settings
@@ -425,32 +432,7 @@ export async function getVipOccupiedSlots(monthName: string, year: number): Prom
 // TIME SLOTS
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function getSlotsForWorkingDay(day: WorkingDay): string[] {
-  if (!day.isOpen) return []
-  const slots: string[] = []
-  const [startHour, startMin] = day.start.split(":").map(Number)
-  const [endHour, endMin] = day.end.split(":").map(Number)
-  let current = new Date(2000, 0, 1, startHour, startMin)
-  const end = new Date(2000, 0, 1, endHour, endMin)
-
-  // O horário de fechamento também pode ser escolhido como início do último atendimento.
-  while (current <= end) {
-    const hh = current.getHours().toString().padStart(2, "0")
-    const mm = current.getMinutes().toString().padStart(2, "0")
-    const time = `${hh}:${mm}`
-    let isLunch = false
-    if (day.lunchStart && day.lunchEnd) {
-      const [lsH, lsM] = day.lunchStart.split(":").map(Number)
-      const [leH, leM] = day.lunchEnd.split(":").map(Number)
-      const lunchStart = new Date(2000, 0, 1, lsH, lsM)
-      const lunchEnd = new Date(2000, 0, 1, leH, leM)
-      if (current >= lunchStart && current < lunchEnd) isLunch = true
-    }
-    if (!isLunch) slots.push(time)
-    current.setMinutes(current.getMinutes() + (day.slotDuration || 30))
-  }
-  return slots
-}
+export const getSlotsForWorkingDay = getWorkingDaySlots
 
 export interface TimeSlotAvailability {
   allSlots: string[]
@@ -458,7 +440,7 @@ export interface TimeSlotAvailability {
   bookedSlots: string[]
 }
 
-export async function getTimeSlotAvailability(date: string): Promise<TimeSlotAvailability> {
+export async function getTimeSlotAvailability(date: string, appointmentDuration?: number): Promise<TimeSlotAvailability> {
   const [availability, settings] = await Promise.all([
     apiFetch<{ bookedSlots: string[] }>(
       `/api/appointments/availability?date=${encodeURIComponent(date)}`,
@@ -480,7 +462,7 @@ export async function getTimeSlotAvailability(date: string): Promise<TimeSlotAva
         end: specialDate.end,
         lunchStart: specialDate.lunchStart,
         lunchEnd: specialDate.lunchEnd,
-        slotDuration: settings.workingHours[dayOfWeek]?.slotDuration || 60,
+        slotDuration: settings.workingHours[dayOfWeek]?.slotDuration || 40,
       }
     } else {
       return { allSlots: [], availableSlots: [], bookedSlots: [] }
@@ -493,7 +475,7 @@ export async function getTimeSlotAvailability(date: string): Promise<TimeSlotAva
 
   if (!hours) return { allSlots: [], availableSlots: [], bookedSlots: [] }
 
-  const allSlots = getSlotsForWorkingDay(hours)
+  const allSlots = getSlotsForWorkingDay(hours, appointmentDuration)
   const occupied = new Set(availability.bookedSlots)
 
   const bookedSlots = allSlots.filter((slot) => occupied.has(slot))

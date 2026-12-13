@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
 import { processPushQueue } from "@/lib/push-queue"
+import { getDefaultWorkingDay, getWorkingDaySlots } from "@/lib/scheduling"
+import type { SpecialDate, WorkingDay } from "@/lib/types"
 import { forbiddenResponse, getRequestUser, unauthorizedResponse } from "@/lib/api-auth"
 import {
   appointmentHasChristmasCut,
@@ -69,6 +71,26 @@ export async function POST(request: Request) {
       }
       // Serialize requests for this exact slot so simultaneous customers cannot both book it.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${body.date}), hashtext(${body.time}))::text`
+
+      const [businessSettingsRecord, blockedDatesRecord] = await Promise.all([
+        tx.setting.findUnique({ where: { id: "business_settings" } }),
+        tx.setting.findUnique({ where: { id: "blocked_dates" } }),
+      ])
+      const businessSettings = businessSettingsRecord?.data as {
+        workingHours?: Record<number, WorkingDay>
+        specialDates?: SpecialDate[]
+      } | undefined
+      const dayOfWeek = new Date(`${body.date}T12:00:00Z`).getUTCDay()
+      const weeklyHours = businessSettings?.workingHours?.[dayOfWeek] ?? getDefaultWorkingDay(dayOfWeek)
+      const specialDate = businessSettings?.specialDates?.find((item) => item.date === body.date)
+      const configuredDay: WorkingDay = specialDate
+        ? { ...weeklyHours, isOpen: specialDate.isOpen, start: specialDate.start, end: specialDate.end, lunchStart: specialDate.lunchStart, lunchEnd: specialDate.lunchEnd }
+        : weeklyHours
+      const blockedDates = Array.isArray(blockedDatesRecord?.data) ? blockedDatesRecord.data : []
+      const appointmentDuration = services.reduce((total, service) => total + service.duration, 0)
+      if (blockedDates.includes(body.date) || !configuredDay.isOpen || !getWorkingDaySlots(configuredDay, appointmentDuration).includes(body.time)) {
+        throw new AppointmentSlotConflict("Esse horário está fora do expediente ou já passou do fechamento")
+      }
 
       const booked = await tx.appointment.findFirst({
         where: { date: body.date, time: body.time, status: { not: "cancelled" } },
