@@ -9,7 +9,12 @@ function decodeVapidKey(value: string) {
   const padding = "=".repeat((4 - (value.length % 4)) % 4)
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/")
   const raw = window.atob(base64)
-  return Uint8Array.from(raw, (character) => character.charCodeAt(0))
+  const bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0))
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+}
+
+function isPushServiceError(cause: unknown) {
+  return cause instanceof Error && cause.name === "AbortError" && /push service error/i.test(cause.message)
 }
 
 export function PushNotificationSettings() {
@@ -84,10 +89,22 @@ export function PushNotificationSettings() {
       const registration = await navigator.serviceWorker.ready
       let subscription = await registration.pushManager.getSubscription()
       if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
+        const applicationServerKey = decodeVapidKey(config.publicKey)
+        const subscribe = () => registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: decodeVapidKey(config.publicKey),
+          applicationServerKey,
         })
+        try {
+          subscription = await subscribe()
+        } catch (cause) {
+          if (!isPushServiceError(cause)) throw cause
+
+          // A push provider can fail transiently. Check whether it created the
+          // subscription despite the error, then make one bounded retry.
+          await new Promise((resolve) => window.setTimeout(resolve, 1200))
+          subscription = await registration.pushManager.getSubscription()
+          if (!subscription) subscription = await subscribe()
+        }
       }
       const response = await fetch("/api/admin/push-subscription", {
         method: "POST",
@@ -99,7 +116,9 @@ export function PushNotificationSettings() {
       setActive(true)
       setMessage("Notificações ativadas neste dispositivo.")
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Não foi possível ativar as notificações.")
+      setError(isPushServiceError(cause)
+        ? "O serviço de notificações do navegador não conseguiu registrar este aparelho. Confira a conexão e tente novamente. No iPhone, abra o app instalado na Tela de Início; no Android, use um navegador atualizado e mantenha os serviços de notificações do sistema ativos."
+        : cause instanceof Error ? cause.message : "Não foi possível ativar as notificações.")
     } finally {
       setBusy(false)
     }
