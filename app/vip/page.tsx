@@ -12,6 +12,7 @@ import {
   Scissors,
   MessageCircle,
   QrCode,
+  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
@@ -353,7 +354,8 @@ function VipContent() {
                                   : "border-[#242424] bg-[#111111] text-white hover:border-[#FFD500]/50"
                               }`}
                             >
-                              {time}
+                              <span>{time}</span>
+                              {isOccupied && <X aria-hidden="true" className="ml-1 inline h-3.5 w-3.5 align-[-2px]" />}
                             </button>
                           )
                         })}

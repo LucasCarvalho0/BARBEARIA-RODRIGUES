@@ -131,6 +131,8 @@ export async function POST(request: Request) {
 
       const requestedDate = new Date(`${body.date}T12:00:00Z`)
       if (requestedDate.getUTCDay() === 6) {
+        const vipMonthLock = `${requestedDate.getUTCFullYear()}-${String(requestedDate.getUTCMonth() + 1).padStart(2, "0")}`
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${vipMonthLock}), hashtext(${body.time}))::text`
         const months = [
           "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
           "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",

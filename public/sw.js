@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbearia-rodrigues-v18';
+const CACHE_NAME = 'barbearia-rodrigues-v19';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.svg',

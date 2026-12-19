@@ -74,7 +74,7 @@ export function NotificationBell() {
     }
     setOpen(false)
     await refresh()
-    router.push("/admin/agendamentos")
+    router.push(notification.title.includes("plano VIP") ? "/admin/vip" : "/admin/agendamentos")
   }
 
   return (

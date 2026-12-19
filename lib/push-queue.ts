@@ -67,7 +67,7 @@ async function sendOne(id: string, push: ReturnType<typeof configureWebPush>) {
     body: delivery.notification.message,
     icon: "/icon-512.png",
     badge: "/notification-badge.png",
-    url: "/admin/agendamentos",
+    url: delivery.notification.title.toLowerCase().includes("plano vip") ? "/admin/vip" : "/admin/agendamentos",
     notificationId: delivery.notification.id,
   })
 
